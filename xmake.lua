@@ -247,7 +247,7 @@ if shared and has_config("tools") then
         {name = "rime_patch", files = {"tools/rime_patch.cc"}, public = true},
         {name = "rime_bench", files = {"tools/rime_bench.cc"}},
     }
-    if not is_plat("windows") then
+    if not is_plat("windows", "mingw") then
         table.insert(tools, {name = "rime_table_decompiler", files = {"tools/rime_table_decompiler.cc"}, public = true})
     end
     local minimal_data = {
