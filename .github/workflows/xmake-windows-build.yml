@@ -122,7 +122,8 @@ jobs:
         run: echo "git_ref_name=$(git describe --always)" >> "$GITHUB_ENV"
       - name: Build and test with system dependencies
         run: |
-          xmake f -p mingw -m release --deps=system --toolchain=mingw -y
+          xmake f -p mingw -m release --deps=system --toolchain=mingw \
+            --mingw="$(cygpath -m "$MINGW_PREFIX")" -y
           xmake build -j 4
           xmake install -o dist -y
           xmake test -v
