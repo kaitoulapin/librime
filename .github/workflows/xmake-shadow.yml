@@ -4,6 +4,9 @@ name: Xmake shadow build
 # managed dependencies and the rest of the matrix have passed on hosted runners.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - xbuild
   pull_request:
     paths:
       - 'xmake.lua'
