@@ -6,6 +6,12 @@ add_rules("mode.debug", "mode.release", "mode.releasedbg", "mode.minsizerel")
 includes("xmake/options.lua")
 includes("xmake/packages.lua")
 
+if is_config("deps", "managed") then
+    -- Precompiled archives are built for one CRT; managed mode must compile
+    -- dependencies for this manifest's toolchain, runtime and debug mode.
+    set_policy("package.precompiled", false)
+end
+
 if is_plat("windows") and is_config("deps", "managed") then
     set_runtimes(is_mode("debug") and "MTd" or "MT")
 end
