@@ -50,7 +50,11 @@ jobs:
           echo "--- rime target configuration ---"
           xmake show -t rime || true
           echo "--- failing compile command ---"
-          xmake build -v rime > rime-verbose-build.log 2>&1 || true
+          xmake build -v rime > rime-verbose-build.log 2>&1 || echo "diagnostic rebuild failed"
           grep -E 'common\.h:24|boost/container_hash| -I|^-I| /I' rime-verbose-build.log | head -40 || true
+          echo "--- diagnostic rebuild errors ---"
+          grep -n -E 'fatal error:|error:|undefined reference|build ok' rime-verbose-build.log | head -30 || true
+          echo "--- diagnostic rebuild tail ---"
+          tail -30 rime-verbose-build.log || true
       - name: Run tests
         run: xmake test
