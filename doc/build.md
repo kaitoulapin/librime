@@ -92,12 +92,13 @@ be removed:
   [Xmake workflow](../.github/workflows/xmake-build.yml) now builds, links and
   runs the tests and installs the SDK with managed dependencies on Linux
   x64/arm64 with GCC and Clang, macOS x64/arm64, and Windows
-  x64/x86/arm64 with MSVC. Windows Clang, MinGW, macOS universal artifacts,
-  Debug, sanitizer and release packaging still need equivalent lanes. Windows
-  Clang is currently blocked by the hosted image: its LLVM 20 is rejected by
-  the Visual Studio 2026 STL, which requires Clang 22 or newer, while the
-  Visual Studio-bundled LLVM fails the same check. The system-dependency mode
-  has been exercised locally on Windows x64 MSVC only.
+  x64/x86/arm64 with MSVC. Windows x64 Clang also passes after the workflow
+  installs a checksum-pinned LLVM 22.1.8, since the hosted image's LLVM 20 is
+  rejected by its Visual Studio 2026 STL. Linux x64 GCC Debug and Linux x64
+  Clang AddressSanitizer Debug are also gated. MinGW, macOS universal
+  artifacts, Windows Debug, the remaining sanitizer combinations and release
+  packaging still need equivalent lanes. The system-dependency mode has been
+  exercised locally on Windows x64 MSVC only.
 - Add the native plugin declaration/SDK described in the migration plan and
   port the external plugins used by releases. Until then the CMake build stays
   authoritative for plugin bundles. The old top-level `plugins` variables are
