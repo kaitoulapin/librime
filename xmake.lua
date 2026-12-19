@@ -321,7 +321,7 @@ if shared and has_config("tests") then
             if (not dict_dir or dict_dir == "") and is_config("deps", "managed") then
                 local pkg = target:pkg("opencc")
                 if pkg then
-                    dict_dir = pkg:installdir("share/opencc")
+                    dict_dir = path.join(pkg:installdir(), "share/opencc")
                 end
             end
             if not dict_dir or dict_dir == "" then
