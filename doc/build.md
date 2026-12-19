@@ -84,13 +84,13 @@ covers the monolithic shared or static `rime` library, its tools and
 `rime_test`. The following work is required before the legacy entry points can
 be removed:
 
-- Run the managed and system modes through the full CI compiler/platform
-  matrix, including Linux shared-object naming, macOS install names and fat
-  universal artifacts. Only Windows x64 MSVC with system dependencies has
-  been exercised locally during initial development of the manifest. The
-  non-blocking [Xmake shadow workflow](../.github/workflows/xmake-shadow.yml)
-  is the first CI lane for managed mode; it needs a hosted run before its
-  results can be treated as a gate.
+- Extend the verified hosted matrix. The blocking
+  [Xmake workflow](../.github/workflows/xmake-build.yml) now builds, links and
+  runs the tests with managed dependencies on Linux x64 GCC, macOS arm64 and
+  Windows x64 MSVC. Linux arm64/GCC and x64/Clang, macOS x64 and universal
+  artifacts, Windows x86/arm64, Clang and MinGW, Debug, sanitizer and install
+  packaging still need equivalent lanes. The system-dependency mode has been
+  exercised locally on Windows x64 MSVC only.
 - Add the native plugin declaration/SDK described in the migration plan and
   port the external plugins used by releases. Until then the CMake build stays
   authoritative for plugin bundles. The old top-level `plugins` variables are
@@ -106,12 +106,12 @@ be removed:
   pkg-config metadata. The current `rime.pc` records the shared-library link
   (`-lrime`); consumers of the static archive still need to supply its
   third-party dependencies explicitly.
-- Make the test gate deterministic on Windows. Full-suite runs completed with
-  all 264 tests passing, but later runs intermittently failed one
-  `CacheDbTest` case with LevelDB reporting that it could not replace
+- Make the test gate deterministic on local Windows. The hosted Windows lane
+  passed, but local full-suite runs intermittently failed one `CacheDbTest`
+  case with LevelDB reporting that it could not replace
   `cache_db_test.userdb.ref/000002.dbtmp`. The failing case passes when rerun
   in isolation; the file-replacement race or environment interaction still
-  needs triage before CI can require a green test run.
+  needs triage.
 
 Pure consumer-side CMake files such as `cmake/RimeConfig.cmake` are metadata,
 not a second build system. They remain installed and usable with CMake

@@ -1,7 +1,7 @@
-name: Xmake shadow build
+name: Xmake build
 
-# Non-blocking migration lane. The legacy workflows remain authoritative until
-# managed dependencies and the rest of the matrix have passed on hosted runners.
+# Managed dependency build gate for the migration branch. The legacy workflows
+# remain authoritative for releases and for the rest of the platform matrix.
 on:
   workflow_dispatch:
   push:
@@ -25,7 +25,6 @@ jobs:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
