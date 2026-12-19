@@ -38,10 +38,25 @@ jobs:
           - { name: macos-arm64, os: macos-latest, mode: release }
           - { name: macos-x64, os: macos-26-intel, mode: release }
           - { name: windows-x64-msvc, os: windows-latest, flags: "--arch=x64 --toolchain=msvc", mode: release }
+          - { name: windows-x64-clang-cl, os: windows-latest, mode: release }
           - { name: windows-x86-msvc, os: windows-latest, flags: "--arch=x86 --toolchain=msvc", mode: release }
           - { name: windows-arm64-msvc, os: windows-11-arm, flags: "--arch=arm64 --toolchain=msvc", mode: release }
     steps:
       - uses: actions/checkout@v7
+      - name: Install LLVM 22.1.8 for Windows Clang
+        if: matrix.name == 'windows-x64-clang-cl'
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/LLVM-22.1.8-win64.exe'
+          $installer = Join-Path $env:RUNNER_TEMP 'LLVM-22.1.8-win64.exe'
+          Invoke-WebRequest -Uri $url -OutFile $installer
+          $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne '16e5709785fef73c854646241c4a92c5cd574318d1b33c63330dd7721903e55c') {
+            throw "Unexpected LLVM installer hash: $hash"
+          }
+          $process = Start-Process -FilePath $installer -ArgumentList '/S', '/D=C:\LLVM22' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "LLVM installer exited with $($process.ExitCode)" }
+          & 'C:\LLVM22\bin\clang-cl.exe' --version
       - uses: actions/setup-python@v6
         if: runner.os == 'macOS'
         with:
@@ -55,7 +70,16 @@ jobs:
           package-cache: true
           package-cache-key: ${{ matrix.name }}-xmake-managed
       - name: Build with managed dependencies
+        if: matrix.name != 'windows-x64-clang-cl'
         run: xmake f -m ${{ matrix.mode }} -y ${{ matrix.flags }} && xmake build -j 4
+      - name: Build with managed dependencies and LLVM 22
+        if: matrix.name == 'windows-x64-clang-cl'
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\LLVM22\bin;$env:PATH"
+          xmake f -m release -y --arch=x64 --toolchain=clang-cl --cc="C:\LLVM22\bin\clang-cl.exe" --cxx="C:\LLVM22\bin\clang-cl.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          xmake build -j 4
       - name: Inspect installed Boost headers on build failure
         if: failure()
         shell: bash
