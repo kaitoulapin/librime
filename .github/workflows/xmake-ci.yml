@@ -1,0 +1,29 @@
+name: Xmake CI
+
+on:
+  push:
+    branches:
+      - xbuild
+  pull_request:
+    paths:
+      - 'xmake.lua'
+      - 'xmake/**'
+      - 'src/**'
+      - 'tools/**'
+      - 'test/**'
+      - 'VERSION'
+      - '.github/workflows/xmake-*.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    uses: ./.github/workflows/xmake-linux-build.yml
+
+  macos:
+    uses: ./.github/workflows/xmake-macos-build.yml
+
+  windows:
+    uses: ./.github/workflows/xmake-windows-build.yml

@@ -89,7 +89,8 @@ covers the monolithic shared or static `rime` library, its tools and
 be removed:
 
 - Extend the verified hosted matrix. The blocking
-  [Xmake workflow](../.github/workflows/xmake-build.yml) now builds, links and
+  [Xmake CI](../.github/workflows/xmake-ci.yml), organized into reusable
+  per-OS workflows like the legacy pipeline, now builds, links and
   runs the tests and installs the SDK with managed dependencies on Linux
   x64/arm64 with GCC and Clang, macOS x64/arm64, and Windows
   x64/x86/arm64 with MSVC. Windows x64 Clang also passes after the workflow
