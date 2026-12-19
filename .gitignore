@@ -17,5 +17,7 @@ node_modules/
 *~
 .*.swp
 .cache/
+.xmake/
+*.pdb
 *.7z
 .DS_Store

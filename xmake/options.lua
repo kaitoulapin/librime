@@ -1,0 +1,76 @@
+option("library")
+    set_default("shared")
+    set_values("shared", "static")
+    set_description("Build librime as a shared or static library")
+option_end()
+
+option("deps")
+    set_default("managed")
+    set_values("managed", "system")
+    set_description("Obtain third-party libraries from pinned Xmake packages or the system")
+option_end()
+
+option("dep_prefix")
+    set_default("")
+    set_description("Install prefix for dependencies in system mode")
+option_end()
+
+option("opencc_dict_dir")
+    set_default("")
+    set_description("Directory containing OpenCC dictionary data used by tests")
+option_end()
+
+option("tests")
+    set_default(true)
+    set_description("Build the GoogleTest suite")
+option_end()
+
+option("tools")
+    set_default(true)
+    set_description("Build the command-line tools")
+option_end()
+
+option("data")
+    set_default(false)
+    set_description("Install preset Rime data")
+option_end()
+
+option("logging")
+    set_default(true)
+    set_description("Enable the built-in logging facade")
+option_end()
+
+option("log_stderr")
+    set_default(false)
+    set_description("Also write logs to stderr")
+option_end()
+
+option("threading")
+    set_default(true)
+    set_description("Enable threading in the deployer")
+option_end()
+
+option("timestamp")
+    set_default(true)
+    set_description("Embed timestamps in generated schema artifacts")
+option_end()
+
+option("private_headers")
+    set_default(false)
+    set_description("Install headers used by externally built Rime plugins")
+option_end()
+
+option("asan")
+    set_default(false)
+    set_description("Enable AddressSanitizer for first-party GCC/Clang targets on Unix")
+option_end()
+
+option("rime_data_dir")
+    set_default("rime-data")
+    set_description("Installed Rime data directory name")
+option_end()
+
+option("rime_plugins_dir")
+    set_default("rime-plugins")
+    set_description("Installed plugin directory name")
+option_end()

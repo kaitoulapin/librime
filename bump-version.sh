@@ -4,9 +4,8 @@ set -e
 
 new_version="$(git-cliff --bumped-version)"
 
-sed -i'~' 's/set(\(rime_version\) .*)/set(\1 '${new_version}')/' CMakeLists.txt
-rm 'CMakeLists.txt~'
-git add CMakeLists.txt
+printf '%s\n' "${new_version}" > VERSION
+git add VERSION
 
 git-cliff --bump --unreleased --prepend CHANGELOG.md
 ${VISUAL:-${EDITOR:-nano}} CHANGELOG.md

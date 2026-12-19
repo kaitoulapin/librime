@@ -1,0 +1,118 @@
+# Building librime with Xmake
+
+`xmake.lua` is the native build description for librime, its command-line tools
+and tests. It does not invoke CMake for any first-party target. Third-party
+libraries may use their own upstream build systems inside Xmake packages.
+
+## Quick start
+
+Install a released Xmake 3.1 or newer, a C++17 compiler and Git. Then run:
+
+```sh
+xmake f -m release
+xmake build
+xmake test
+xmake install -o dist
+```
+
+Targets can also be built individually, for example `xmake build rime` or
+`xmake build rime_api_console`. A debug build starts with
+`xmake f -m debug`.
+
+## Dependencies
+
+`--deps=managed` is the default. Versions are fixed in
+[`xmake/packages.lua`](../xmake/packages.lua); packages are built for the active
+toolchain and mode and kept in Xmake's package cache. Nothing is installed into
+the source tree. Set `XMAKE_GLOBALDIR` to place that cache elsewhere.
+
+For distributors and developers using an existing SDK, configure:
+
+```sh
+xmake f --deps=system --dep_prefix=/path/to/prefix
+```
+
+The prefix must contain `include/` and `lib/` with Boost, LevelDB, marisa-trie,
+OpenCC, yaml-cpp, utfcpp and, when tests are enabled, GoogleTest. Set
+`BOOST_ROOT` when Boost is installed separately. On Windows with MSVC the
+system libraries must use the matching dynamic runtime. `managed` mode selects
+the static MSVC runtime (`/MT`, or `/MTd` for Debug) for all packages and Rime
+targets. The two dependency modes are never mixed implicitly.
+
+OpenCC dictionaries are runtime data, not header dependencies. In `system`
+mode pass their directory explicitly when running tests, for example
+`--opencc_dict_dir=/path/to/share/opencc`.
+
+## Options
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--library=shared\|static` | `shared` | Library artifact. Tools and tests require the shared library. |
+| `--deps=managed\|system` | `managed` | Where third-party libraries come from. |
+| `--tests=y\|n` | `y` | Build and register the GoogleTest executable. |
+| `--tools=y\|n` | `y` | Build the command-line tools. |
+| `--logging=y\|n`, `--log_stderr=y\|n` | `y`, `n` | Logging facade and stderr mirroring. |
+| `--threading=y\|n` | `y` | Deployer threading. |
+| `--timestamp=y\|n` | `y` | Timestamp in generated schema artifacts. |
+| `--data=y\|n` | `n` | Install `data/preset/*.yaml` when that optional data directory is present. |
+| `--private_headers=y\|n` | `n` | Install private plugin headers as well. |
+| `--asan=y\|n` | `n` | AddressSanitizer for first-party GCC/Clang targets on Unix. |
+| `--rime_data_dir=NAME`, `--rime_plugins_dir=NAME` | `rime-data`, `rime-plugins` | Runtime directory names compiled into the library and metadata. |
+
+There is no environment-variable compatibility layer for the old CMake and
+batch options. In particular `BUILD_STATIC` (static dependencies) and
+`BUILD_SHARED_LIBS` (library kind) are separate choices here.
+
+## Output and installation
+
+Build-tree products are under `build/`: the shared library is in
+`build/<platform>/<arch>/<mode>/`, tools and their minimal data are in
+`build/bin/`, and the test executable and test YAML files are in `build/test/`.
+No generated configuration header is written below `src/`.
+
+`xmake install -o PREFIX` installs public C headers, the import/static library,
+the Windows DLL and PDB in `lib/`, the public tools in `bin/`, preset data when
+present and enabled, `rime.pc`, and the legacy CMake lookup module under
+`share/cmake/rime/`. The Windows layout intentionally includes `lib/rime.dll`
+for compatibility with existing SDK consumers. Tests and the extra console or
+benchmark executables are not installed.
+
+## Migration status
+
+This branch is being migrated incrementally. The native Xmake graph currently
+covers the monolithic shared or static `rime` library, its tools and
+`rime_test`. The following work is required before the legacy entry points can
+be removed:
+
+- Run the managed and system modes through the full CI compiler/platform
+  matrix, including Linux shared-object naming, macOS install names and fat
+  universal artifacts. Only Windows x64 MSVC with system dependencies has
+  been exercised locally during initial development of the manifest. The
+  non-blocking [Xmake shadow workflow](../.github/workflows/xmake-shadow.yml)
+  is the first CI lane for managed mode; it needs a hosted run before its
+  results can be treated as a gate.
+- Add the native plugin declaration/SDK described in the migration plan and
+  port the external plugins used by releases. Until then the CMake build stays
+  authoritative for plugin bundles. The old top-level `plugins` variables are
+  not read by Xmake. A Windows probe that linked the sample as a separate DLL
+  against `rime.dll` failed on unexported private C++ symbols such as
+  `rime::UniqueTranslation`; the plugin boundary needs an explicit exported
+  interface rather than a mechanical translation of the CMake object-library
+  rule.
+- Add separate `rime-dict`/`rime-gears`/`rime-levers` products and the sample
+  plugin, then switch CI, Docker and release packaging. They still use the
+  legacy build on this branch.
+- Export transitive static-link requirements through the installed CMake and
+  pkg-config metadata. The current `rime.pc` records the shared-library link
+  (`-lrime`); consumers of the static archive still need to supply its
+  third-party dependencies explicitly.
+- Make the test gate deterministic on Windows. Full-suite runs completed with
+  all 264 tests passing, but later runs intermittently failed one
+  `CacheDbTest` case with LevelDB reporting that it could not replace
+  `cache_db_test.userdb.ref/000002.dbtmp`. The failing case passes when rerun
+  in isolation; the file-replacement race or environment interaction still
+  needs triage before CI can require a green test run.
+
+Pure consumer-side CMake files such as `cmake/RimeConfig.cmake` are metadata,
+not a second build system. They remain installed and usable with CMake
+projects consuming an installed librime.

@@ -39,13 +39,32 @@ Follow the instructions to build librime on platforms other than Linux:
 Build dependencies
 ---
   - compiler with C++17 support
-  - cmake>=3.25
+  - [Xmake](https://xmake.io/) 3.1 or newer (the `xbuild` branch)
   - libboost>=1.83
   - libleveldb
   - libmarisa
   - libopencc>=1.0.2
   - libyaml-cpp>=0.5
   - libgtest (optional)
+
+Build with Xmake
+---
+The `xbuild` branch builds librime, its tools and tests with one Xmake
+manifest. The default `managed` dependency mode fetches pinned packages and
+builds them for the selected toolchain; `system` mode uses libraries supplied
+by the system or a packaging prefix.
+
+```
+xmake f -m release
+xmake build
+xmake test
+xmake install -o dist
+```
+
+See [doc/build.md](doc/build.md) for options, system-dependency setup, the
+installed SDK layout and the current migration status. The legacy Make and
+CMake entry points remain temporarily while external plugins and downstream
+projects move to native Xmake declarations.
 
 Runtime dependencies
 ---

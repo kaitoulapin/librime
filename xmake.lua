@@ -1,0 +1,343 @@
+set_project("librime")
+set_xmakever("3.1.0")
+
+add_rules("mode.debug", "mode.release", "mode.releasedbg", "mode.minsizerel")
+
+includes("xmake/options.lua")
+includes("xmake/packages.lua")
+
+if is_plat("windows") and is_config("deps", "managed") then
+    set_runtimes(is_mode("debug") and "MTd" or "MT")
+end
+
+rule("rime.policy")
+    on_config(function(target)
+        local version = (io.readfile(path.join(os.projectdir(), "VERSION")):gsub("%s+", ""))
+        target:set("languages", "c++17")
+        target:set("version", version)
+        target:add("defines", string.format('RIME_VERSION="%s"', version))
+        target:add("defines", "BOOST_DLL_USE_STD_FS")
+        target:add("includedirs", "src", {public = true})
+        target:add("includedirs", "xmake/compat", {public = false})
+        target:add("includedirs", "$(builddir)", {public = false})
+
+        if target:is_plat("windows") then
+            target:add("defines", "_CRT_SECURE_NO_WARNINGS")
+        end
+        if target:is_plat("windows") and target:has_tool("cc", "cl", "clang_cl") then
+            target:add("cxflags", "/Zc:__cplusplus", "/wd4244", "/wd4996")
+            if is_mode("release") then
+                target:add("cxflags", "/Zi", "/FS")
+                target:add("ldflags", "/DEBUG", "/OPT:REF", "/OPT:ICF")
+                target:add("shflags", "/DEBUG", "/OPT:REF", "/OPT:ICF")
+            end
+            if target:kind() == "shared" or target:kind() == "binary" then
+                target:add("ldflags", "/LARGEADDRESSAWARE")
+                target:add("shflags", "/LARGEADDRESSAWARE")
+            end
+        elseif not target:is_plat("windows") then
+            target:add("cxflags",
+                "-Wall", "-Wextra", "-Wundef", "-Wnon-virtual-dtor",
+                "-Woverloaded-virtual", "-Werror=return-type",
+                "-Werror=implicit-fallthrough", "-Werror=format=2",
+                "-Werror=delete-non-virtual-dtor")
+        end
+        if has_config("asan") then
+            if target:is_plat("windows") or not target:has_tool("cc", "gcc", "clang") then
+                raise("rime: --asan requires first-party GCC or Clang targets on Unix")
+            end
+            target:add("cxflags", "-fsanitize=address", "-fno-omit-frame-pointer")
+            target:add("ldflags", "-fsanitize=address")
+            target:add("shflags", "-fsanitize=address")
+        end
+            end)
+rule_end()
+
+local function config_vars()
+    local logging = has_config("logging")
+    return {
+        RIME_ENABLE_LOGGING_DEFINE = logging and "#define RIME_ENABLE_LOGGING" or "",
+        RIME_ALSO_LOG_TO_STDERR_DEFINE =
+            (logging and has_config("log_stderr")) and "#define RIME_ALSO_LOG_TO_STDERR" or "",
+        RIME_DATA_DIR = get_config("rime_data_dir"),
+        RIME_PLUGINS_DIR = get_config("rime_plugins_dir"),
+    }
+end
+
+add_configfiles("xmake/build_config.h.in", {
+    filename = "rime/build_config.h",
+    variables = config_vars(),
+})
+
+local shared = is_config("library", "shared")
+
+target("rime")
+    set_kind(shared and "shared" or "static")
+    add_rules("rime.policy")
+    if shared then
+        add_defines("RIME_EXPORTS")
+        add_defines("RIME_BUILD_SHARED_LIBS")
+    end
+    add_defines("RIME_EXTRA_MODULES=")
+    add_files(
+        "src/rime_api.cc",
+        "src/rime_api_stdbool.cc",
+        "src/rime/*.cc",
+        "src/rime/algo/*.cc",
+        "src/rime/config/*.cc",
+        "src/rime/dict/*.cc",
+        "src/rime/gear/*.cc",
+        "src/rime/lever/*.cc")
+    if is_config("deps", "managed") then
+        add_packages("boost", "leveldb", "yaml-cpp", "marisa", "opencc", "utfcpp")
+    end
+    if not has_config("logging") then
+        add_defines("RIME_NO_LOGGING")
+    end
+    if not has_config("threading") then
+        add_defines("RIME_NO_THREADING")
+    end
+    if not has_config("timestamp") then
+        add_defines("RIME_NO_TIMESTAMP")
+    end
+    on_config(function (target)
+        if target:is_plat("windows") then
+            local version = (io.readfile(path.join(os.projectdir(), "VERSION")):gsub("%s+", ""))
+            local msvc_abi = target:has_tool("cc", "cl", "clang_cl")
+            local rc = io.readfile(path.join(os.projectdir(), "src/rime.rc"))
+            rc = rc:gsub("@rime_version_comma_separated@", (version:gsub("%.", ",")))
+            rc = rc:gsub("@original_filename@", msvc_abi and "rime.dll" or "librime.dll")
+            local suffix = ".0"
+            local gitpath = path.join(os.projectdir(), ".git")
+            if os.isdir(gitpath) or os.isfile(gitpath) then
+                local branch = os.iorunv("git", {"rev-parse", "--abbrev-ref", "HEAD"})
+                if branch and branch:trim() == "master" then
+                    local commit = os.iorunv("git", {"rev-parse", "--short", "HEAD"})
+                    local arch = target:is_arch("x86") and "Win32" or target:arch()
+                    local label = target:has_tool("cc", "gcc", "gxx") and " mingw" or
+                        (target:has_tool("cc", "clang", "clang_cl") and " clang" or "")
+                    suffix = string.format("-%s Nightly build %s%s",
+                        commit and commit:trim() or "unknown", arch, label)
+                end
+            end
+            rc = rc:gsub("@rime_version@", version):gsub("@tag_suffix@", suffix)
+            local rcfile = path.join(target:autogendir(), "rime.rc")
+            os.mkdir(target:autogendir())
+            io.writefile(rcfile, rc)
+            target:add("files", rcfile)
+            if target:has_tool("cc", "cl", "clang_cl") then
+                target:add("defines", "LOCALIZE_VERSION_INFO")
+            end
+        end
+        if is_config("deps", "system") then
+            local prefix = get_config("dep_prefix")
+            if prefix and prefix ~= "" then
+                target:add("includedirs", path.join(prefix, "include"), {public = true})
+                target:add("linkdirs", path.join(prefix, "lib"), {public = true})
+                target:add("links", "leveldb", "marisa", "opencc", "yaml-cpp", {public = true})
+                target:add("defines", "Opencc_BUILT_AS_STATIC", "YAML_CPP_STATIC_DEFINE", {public = true})
+            else
+                target:add("links", "leveldb", "marisa", "opencc", "yaml-cpp")
+            end
+            local boost = os.getenv("BOOST_ROOT")
+            if boost then
+                local inc = path.join(boost, "include")
+                if not os.isdir(inc) then inc = boost end
+                target:add("includedirs", inc, {public = true})
+                target:add("linkdirs", path.join(boost, "lib"), {public = true})
+            end
+        end
+        if target:is_plat("windows") and target:has_tool("cc", "cl", "clang_cl") then
+            target:add("defines", "_CRT_SECURE_NO_WARNINGS")
+        end
+        if target:is_plat("linux") then
+            target:add("syslinks", "pthread", "dl")
+        elseif target:is_plat("macosx") then
+            target:add("syslinks", "pthread")
+        elseif target:is_plat("windows") and target:has_tool("cc", "gcc", "gxx") then
+            target:add("syslinks", "wsock32", "ws2_32", "bcrypt")
+        end
+    end)
+    after_install(function (target)
+        local installdir = target:installdir()
+        local projectdir = os.projectdir()
+        local includedir = path.join(installdir, "include")
+        os.mkdir(includedir)
+        for _, file in ipairs(os.files(path.join(projectdir, "src/*.h"))) do
+            if not file:match("_impl%.h$") then
+                os.cp(file, includedir)
+            end
+        end
+        os.tryrm(path.join(installdir, "include/include"))
+        if is_plat("windows") and target:kind() == "shared" then
+            local libdir = path.join(installdir, "lib")
+            os.mkdir(libdir)
+            os.cp(path.join(installdir, "bin/rime.dll"), libdir)
+            os.trycp(path.join(installdir, "bin/rime.pdb"), libdir)
+        end
+        os.mkdir(path.join(installdir, "share/cmake/rime"))
+        os.cp(path.join(projectdir, "cmake/RimeConfig.cmake"),
+            path.join(installdir, "share/cmake/rime"))
+        local pc = [[
+prefix=%s
+exec_prefix=${prefix}
+libdir=${prefix}/lib
+includedir=${prefix}/include
+pkgdatadir=${prefix}/share/%s
+pluginsdir=${prefix}/lib/%s
+
+Name: Rime
+Description: Rime Input Method Engine
+Version: %s
+Cflags: -I${includedir}
+Libs: -L${libdir} -lrime
+]]
+        local version = (io.readfile(path.join(projectdir, "VERSION")):gsub("%s+", ""))
+        local prefix = path.unix(path.absolute(installdir))
+        os.mkdir(path.join(installdir, "lib/pkgconfig"))
+        io.writefile(path.join(installdir, "lib/pkgconfig/rime.pc"),
+            string.format(pc, prefix, get_config("rime_data_dir"),
+                get_config("rime_plugins_dir"), version))
+        if has_config("data") then
+            local datadir = path.join(installdir, "share", get_config("rime_data_dir"))
+            os.mkdir(datadir)
+            for _, file in ipairs(os.files(path.join(projectdir, "data/preset/*.yaml"))) do
+                os.cp(file, datadir)
+            end
+        end
+        if has_config("private_headers") then
+            local privatedir = path.join(installdir, "include/rime")
+            os.mkdir(privatedir)
+            os.cp(path.join(projectdir, "src/rime/*.h"), privatedir)
+            for _, subdir in ipairs({"algo", "config", "dict", "gear", "lever"}) do
+                local dst = path.join(installdir, "include/rime", subdir)
+                os.mkdir(dst)
+                os.cp(path.join(projectdir, "src/rime", subdir, "*.h"), dst)
+            end
+            local config = {
+                "#ifndef RIME_BUILD_CONFIG_H_",
+                "#define RIME_BUILD_CONFIG_H_",
+                has_config("logging") and "#define RIME_ENABLE_LOGGING" or "",
+                (has_config("logging") and has_config("log_stderr")) and "#define RIME_ALSO_LOG_TO_STDERR" or "",
+                string.format('#define RIME_DATA_DIR "%s"', get_config("rime_data_dir")),
+                string.format('#define RIME_PLUGINS_DIR "%s"', get_config("rime_plugins_dir")),
+                "#endif  // RIME_BUILD_CONFIG_H_",
+                "",
+            }
+            io.writefile(path.join(privatedir, "build_config.h"), table.concat(config, "\n"))
+        end
+    end)
+target_end()
+
+if shared and has_config("tools") then
+    local tools = {
+        {name = "rime_api_console", files = {"tools/rime_api_console.cc", "tools/completion_catalog.cc", "tools/line_editor.cc"}},
+        {name = "rime_console", files = {"tools/rime_console.cc"}, imports = true},
+        {name = "rime_deployer", files = {"tools/rime_deployer.cc"}, imports = true, public = true},
+        {name = "rime_dict_manager", files = {"tools/rime_dict_manager.cc"}, public = true},
+        {name = "rime_patch", files = {"tools/rime_patch.cc"}, public = true},
+        {name = "rime_bench", files = {"tools/rime_bench.cc"}},
+    }
+    if not is_plat("windows") then
+        table.insert(tools, {name = "rime_table_decompiler", files = {"tools/rime_table_decompiler.cc"}, public = true})
+    end
+    local minimal_data = {
+        "default.yaml", "symbols.yaml", "essay.txt",
+        "luna_pinyin.dict.yaml", "luna_pinyin.schema.yaml",
+        "cangjie5.dict.yaml", "cangjie5.schema.yaml",
+    }
+    for _, tool in ipairs(tools) do
+        target(tool.name)
+            set_kind("binary")
+            add_rules("rime.policy")
+            set_targetdir("$(builddir)/bin")
+            add_deps("rime")
+            for _, file in ipairs(tool.files) do
+                add_files(file)
+            end
+            if tool.imports then
+                add_defines("RIME_IMPORTS")
+            end
+            if tool.name == "rime_bench" and is_plat("windows") then
+                add_syslinks("psapi")
+            end
+            after_build(function (target)
+                local dir = target:targetdir()
+                os.mkdir(dir)
+                for _, name in ipairs(minimal_data) do
+                    os.cp(path.join(os.projectdir(), "data/minimal", name), dir)
+                end
+            end)
+            on_config(function (target)
+                if is_config("deps", "system") then
+                    local boost = os.getenv("BOOST_ROOT")
+                    if boost then
+                        target:add("runenvs", "PATH", path.join(boost, "lib"), {readonly = false})
+                    end
+                end
+            end)
+            after_install(function (target)
+                local installdir = target:installdir()
+                local exe = path.join(installdir, "bin", target:name() .. (is_plat("windows") and ".exe" or ""))
+                local pdb = path.join(installdir, "bin", target:name() .. ".pdb")
+                os.tryrm(pdb)
+                if not tool.public then
+                    os.tryrm(exe)
+                end
+            end)
+        target_end()
+    end
+end
+
+if shared and has_config("tests") then
+    target("rime_test")
+        set_kind("binary")
+        add_rules("rime.policy")
+        set_targetdir("$(builddir)/test")
+        add_deps("rime")
+        add_files("test/*.cc")
+        add_defines("RIME_IMPORTS")
+        if is_config("deps", "managed") then
+            add_packages("gtest", "opencc")
+        else
+            local prefix = get_config("dep_prefix")
+            if prefix and prefix ~= "" then
+                add_includedirs(path.join(prefix, "include"))
+                add_linkdirs(path.join(prefix, "lib"))
+            end
+            add_links("gtest")
+        end
+        on_config(function (target)
+            local dict_dir = get_config("opencc_dict_dir")
+            if (not dict_dir or dict_dir == "") and is_config("deps", "managed") then
+                local pkg = target:pkg("opencc")
+                if pkg then
+                    dict_dir = pkg:installdir("share/opencc")
+                end
+            end
+            if not dict_dir or dict_dir == "" then
+                dict_dir = path.join(os.projectdir(), get_config("rime_data_dir"))
+            end
+            target:add("defines", string.format('RIME_OPENCC_DICT_DIR="%s"', (dict_dir:gsub("\\", "/"))))
+            if is_config("deps", "system") then
+                local boost = os.getenv("BOOST_ROOT")
+                if boost then
+                    target:add("runenvs", "PATH", path.join(boost, "lib"), {readonly = false})
+                end
+            end
+        end)
+        after_build(function (target)
+            local dir = target:targetdir()
+            os.mkdir(dir)
+            for _, file in ipairs(os.files(path.join(os.projectdir(), "data/test/*.yaml"))) do
+                os.cp(file, dir)
+            end
+        end)
+        after_install(function (target)
+            local installdir = target:installdir()
+            os.tryrm(path.join(installdir, "bin", "rime_test" .. (is_plat("windows") and ".exe" or "")))
+            os.tryrm(path.join(installdir, "bin/rime_test.pdb"))
+        end)
+        add_tests("rime", {rundir = "$(builddir)/test"})
+    target_end()
+end
