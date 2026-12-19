@@ -128,7 +128,8 @@ jobs:
             --mingw="$(cygpath -m "$MINGW_PREFIX")" \
             --cross=x86_64-w64-mingw32- \
             --bin="$(cygpath -m "$MINGW_PREFIX")/bin" \
-            --includedirs="$(cygpath -m "$MINGW_PREFIX")/include/utf8cpp" -y
+            --includedirs="$(cygpath -m "$MINGW_PREFIX")/include/utf8cpp" \
+            --opencc_dict_dir="$(cygpath -m "$MINGW_PREFIX")/share/opencc" -y
           xmake build -j 4
           xmake install -o dist -y
           xmake test -v
