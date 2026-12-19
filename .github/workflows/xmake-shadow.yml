@@ -35,6 +35,9 @@ jobs:
           - { name: windows-x64-msvc, os: windows-latest }
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: '3.1.3'
