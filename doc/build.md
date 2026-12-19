@@ -15,6 +15,10 @@ xmake test
 xmake install -o dist
 ```
 
+On macOS, managed builds currently use a system Python 3.12.10 with pip,
+setuptools and wheel to generate OpenCC dictionary data. Windows and Linux
+managed builds provision the Python build tool through Xmake packages.
+
 Targets can also be built individually, for example `xmake build rime` or
 `xmake build rime_api_console`. A debug build starts with
 `xmake f -m debug`.
