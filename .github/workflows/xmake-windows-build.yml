@@ -124,7 +124,8 @@ jobs:
         run: |
           xmake f -p mingw -m release --deps=system --toolchain=mingw \
             --mingw="$(cygpath -m "$MINGW_PREFIX")" \
-            --cross=x86_64-w64-mingw32- -y
+            --cross=x86_64-w64-mingw32- \
+            --bin="$(cygpath -m "$MINGW_PREFIX")/bin" -y
           xmake build -j 4
           xmake install -o dist -y
           xmake test -v
