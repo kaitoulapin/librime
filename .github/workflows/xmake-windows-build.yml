@@ -113,6 +113,8 @@ jobs:
             mingw-w64-ucrt-x86_64-marisa
             mingw-w64-ucrt-x86_64-opencc
             mingw-w64-ucrt-x86_64-utf8cpp
+          pacboy: >-
+            toolchain:p
       - run: git config --global core.autocrlf input
       - name: Checkout last commit
         uses: actions/checkout@v7
