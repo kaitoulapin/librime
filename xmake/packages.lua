@@ -2,6 +2,12 @@ if is_config("deps", "managed") then
     -- Keep these versions aligned with the revisions documented in doc/build.md.
     -- Packages are built from source for the active toolchain, runtime and mode;
     -- a precompiled library from another ABI is never substituted.
+    if is_host("macosx") then
+        -- OpenCC only needs Python to compile dictionary data. The upstream
+        -- source package currently fails to build its ssl module on macOS
+        -- runners, where a usable system Python is already available.
+        add_requires("python 3.x", {system = true, kind = "binary"})
+    end
     add_requires("boost 1.92.0", {
         configs = {shared = false, cmake = true,
                    regex = true, uuid = true, filesystem = true},
