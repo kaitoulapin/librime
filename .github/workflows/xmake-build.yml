@@ -15,7 +15,7 @@ on:
       - 'tools/**'
       - 'test/**'
       - 'VERSION'
-      - '.github/workflows/xmake-shadow.yml'
+      - '.github/workflows/xmake-build.yml'
 
 permissions:
   contents: read
@@ -29,9 +29,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux-x64, os: ubuntu-latest }
+          - { name: linux-x64-gcc, os: ubuntu-latest, flags: "--toolchain=gcc" }
+          - { name: linux-x64-clang, os: ubuntu-latest, flags: "--toolchain=clang" }
+          - { name: linux-arm64-gcc, os: ubuntu-26.04-arm, flags: "--toolchain=gcc" }
+          - { name: linux-arm64-clang, os: ubuntu-26.04-arm, flags: "--toolchain=clang" }
           - { name: macos-arm64, os: macos-latest }
-          - { name: windows-x64-msvc, os: windows-latest }
+          - { name: macos-x64, os: macos-26-intel }
+          - { name: windows-x64-msvc, os: windows-latest, flags: "--arch=x64 --toolchain=msvc" }
+          - { name: windows-x64-clang-cl, os: windows-latest, flags: "--arch=x64 --toolchain=clang-cl" }
+          - { name: windows-x86-msvc, os: windows-latest, flags: "--arch=x86 --toolchain=msvc" }
+          - { name: windows-arm64-msvc, os: windows-11-arm, flags: "--arch=arm64 --toolchain=msvc" }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
@@ -47,7 +54,7 @@ jobs:
           package-cache: true
           package-cache-key: ${{ runner.os }}-xmake-managed
       - name: Build with managed dependencies
-        run: xmake f -m release -y && xmake build -j 4
+        run: xmake f -m release -y ${{ matrix.flags }} && xmake build -j 4
       - name: Inspect installed Boost headers on build failure
         if: failure()
         shell: bash
@@ -66,3 +73,8 @@ jobs:
           tail -30 rime-verbose-build.log || true
       - name: Run tests
         run: xmake test -v
+      - name: Install SDK
+        run: xmake install -o dist -y
+      - name: List installed SDK
+        shell: bash
+        run: find dist -maxdepth 4 -type f | sort
