@@ -38,7 +38,7 @@ jobs:
       - uses: actions/setup-python@v6
         if: runner.os == 'macOS'
         with:
-          python-version: '3.14.3'
+          python-version: '3.12'
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: '3.1.3'

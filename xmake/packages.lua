@@ -6,7 +6,7 @@ if is_config("deps", "managed") then
         -- OpenCC only needs Python to compile dictionary data. The upstream
         -- source package currently fails to build its ssl module on macOS
         -- runners, where a usable system Python is already available.
-        add_requires("python 3.x", {system = true, kind = "binary"})
+        add_requires("python 3.12.10", {system = true, kind = "binary"})
     end
     add_requires("boost 1.92.0", {
         configs = {shared = false, cmake = true,
