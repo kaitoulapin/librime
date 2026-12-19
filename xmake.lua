@@ -95,7 +95,10 @@ target("rime")
         "src/rime/gear/*.cc",
         "src/rime/lever/*.cc")
     if is_config("deps", "managed") then
-        add_packages("boost", "leveldb", "yaml-cpp", "marisa", "opencc", "utfcpp")
+        -- Tools include librime's private headers, which expose these packages.
+        -- Their usage requirements must therefore propagate through add_deps.
+        add_packages("boost", "leveldb", "yaml-cpp", "marisa", "opencc", "utfcpp",
+            {public = true})
     end
     if not has_config("logging") then
         add_defines("RIME_NO_LOGGING")
