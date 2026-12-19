@@ -146,7 +146,7 @@ target("rime")
                 target:add("links", "leveldb", "marisa", "opencc", "yaml-cpp", {public = true})
                 target:add("defines", "Opencc_BUILT_AS_STATIC", "YAML_CPP_STATIC_DEFINE", {public = true})
             else
-                target:add("links", "leveldb", "marisa", "opencc", "yaml-cpp")
+                target:add("links", "leveldb", "marisa", "opencc", "yaml-cpp", {public = true})
             end
             local boost = os.getenv("BOOST_ROOT")
             if boost then
