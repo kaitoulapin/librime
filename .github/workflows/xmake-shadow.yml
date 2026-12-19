@@ -36,6 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
+        if: runner.os == 'macOS'
         with:
           python-version: '3.14.3'
       - uses: xmake-io/github-action-setup-xmake@v1
