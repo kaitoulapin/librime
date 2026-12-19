@@ -3,7 +3,7 @@ if is_config("deps", "managed") then
     -- Packages are built from source for the active toolchain, runtime and mode;
     -- a precompiled library from another ABI is never substituted.
     add_requires("boost 1.92.0", {
-        configs = {shared = false, cmake = true, header_only = true,
+        configs = {shared = false, cmake = true,
                    regex = true, uuid = true, filesystem = true},
     })
     add_requires("leveldb 1.23", {configs = {shared = false}})

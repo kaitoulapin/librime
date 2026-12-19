@@ -40,5 +40,17 @@ jobs:
           xmake-version: '3.1.3'
       - name: Build with managed dependencies
         run: xmake f -m release -y && xmake build -j 4
+      - name: Inspect installed Boost headers on build failure
+        if: failure()
+        shell: bash
+        run: |
+          echo "--- installed Boost headers ---"
+          find "$HOME/.xmake/packages/b/boost" -path '*/boost/container_hash/hash.hpp' -print 2>/dev/null || true
+          find "$HOME/.xmake/packages/b/boost" -path '*/boost/unordered_map.hpp' -print 2>/dev/null || true
+          echo "--- rime target configuration ---"
+          xmake show -t rime || true
+          echo "--- failing compile command ---"
+          xmake build -v rime > rime-verbose-build.log 2>&1 || true
+          grep -E 'common\.h:24|boost/container_hash| -I|^-I| /I' rime-verbose-build.log | head -40 || true
       - name: Run tests
         run: xmake test
