@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+arch="${2:-$(uname -m)}"
 
 archive=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 compiler_source=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/smoke-macos-package.c
@@ -7,7 +8,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 cd "$scratch"
 tar -xjf "$archive"
-sdk="$scratch/dist-arm64"
+sdk="$scratch/dist"
 
 # A unique config and dictionary names prevent OpenCC from silently using an
 # installed copy or the Xmake package cache if the archive is incomplete.
@@ -70,9 +71,9 @@ end
 LUA
 
 unset DYLD_LIBRARY_PATH DYLD_FALLBACK_LIBRARY_PATH DYLD_INSERT_LIBRARIES
-"$sdk/bin/rime_deployer" > deployer-usage.txt
+/usr/bin/arch "-$arch" "$sdk/bin/rime_deployer" > deployer-usage.txt
 grep -q '^Usage:' deployer-usage.txt
-xcrun clang -Wall -Wextra -Werror "$compiler_source" \
-  -I"$sdk/include" -L"$sdk/lib" -lrime -Wl,-rpath,@loader_path/dist-arm64/lib \
+xcrun clang -arch "$arch" -Wall -Wextra -Werror "$compiler_source" \
+  -I"$sdk/include" -L"$sdk/lib" -lrime -Wl,-rpath,@loader_path/dist/lib \
   -o package-smoke
-./package-smoke "$scratch/user" "$sdk/share"
+/usr/bin/arch "-$arch" ./package-smoke "$scratch/user" "$sdk/share"

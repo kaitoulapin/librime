@@ -14,16 +14,11 @@ on:
 
 jobs:
   build:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.runs-on }}
+    name: macOS-Universal
+    runs-on: macos-26
     timeout-minutes: 180
     env:
       RIME_PLUGINS: ${{ inputs.rime_plugins }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: macOS-ARM64, runs-on: macos-26, create-distributable: true, arch: arm64 }
     steps:
       - name: Checkout last commit
         uses: actions/checkout@v7
@@ -41,7 +36,7 @@ jobs:
         with:
           xmake-version: '3.1.3'
           package-cache: true
-          package-cache-key: ${{ matrix.name }}-xmake-managed
+          package-cache-key: macOS-Universal-xmake-managed
       - name: Configure build metadata
         run: echo "git_ref_name=$(git describe --always)" >> "$GITHUB_ENV"
       - name: Prepare pinned plugin sources
@@ -71,31 +66,41 @@ jobs:
               done
             } > version-info.txt
           fi
-      - name: Build and test arm64 with modular plugins
+      - name: Build and test the ARM64 slice
         env:
           MACOSX_DEPLOYMENT_TARGET: '11.0'
           XMAKE_GLOBALDIR: ${{ runner.temp }}/xmake-arm64
         run: |
-          xmake f -m release -a arm64 --toolchain=clang --modular_plugins=y -y
+          test "$(uname -m)" = arm64
+          xmake f -c -p macosx -m release -a arm64 --toolchain=clang --modular_plugins=y -o build-arm64 -y
           xmake build -j 4
           xmake test -v
-          xmake install -o dist-arm64 -y
-      - name: Create distributable
-        if: matrix.create-distributable
+          xmake install -o arm64/dist -y
+      - name: Cross-build the Intel slice with Xcode
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '10.15'
+          XMAKE_GLOBALDIR: ${{ runner.temp }}/xmake-x86_64
         run: |
-          if [ ! -f version-info.txt ]; then
-            {
-              echo "RIME_PLUGINS="
-              echo "librime $(git describe --always)"
-            } > version-info.txt
+          # The generic Clang toolchain can use the ARM host for package
+          # link probes. Xcode sets an explicit x86_64 Apple target triple.
+          xmake f -c -p macosx -m release -a x86_64 --toolchain=xcode --target_minver=10.15 --modular_plugins=y --tests=n -o build-x86_64 -y
+          xmake build -j 4
+          xmake install -o x86_64/dist -y
+      - name: Merge and test the Universal package
+        run: |
+          python3 .github/scripts/merge-macos-universal.py arm64/dist x86_64/dist dist
+          archive="rime-${git_ref_name}-macOS-universal.tar.bz2"
+          tar -cjf "$archive" dist version-info.txt
+          bash .github/scripts/smoke-macos-package.sh "$archive" arm64
+          if /usr/bin/arch -x86_64 /usr/bin/true; then
+            bash .github/scripts/smoke-macos-package.sh "$archive" x86_64
+          else
+            echo "::warning::Rosetta is unavailable; both slices were verified with lipo, but only ARM64 was executed"
           fi
-          tar -cjvf "rime-${git_ref_name}-macOS-arm64.tar.bz2" dist-arm64 version-info.txt
-      - name: Smoke test the extracted artifact
-        if: matrix.create-distributable
-        run: bash .github/scripts/smoke-macos-package.sh "rime-${git_ref_name}-macOS-arm64.tar.bz2"
-      - name: Upload artifact
-        if: matrix.create-distributable
+          echo "archive=$archive" >> "$GITHUB_ENV"
+      - name: Upload Universal artifact
         uses: actions/upload-artifact@v7
         with:
-          name: artifact-macOS-arm64
-          path: rime-${{ env.git_ref_name }}-macOS-arm64.tar.bz2
+          name: artifact-macOS-universal
+          path: ${{ env.archive }}
+          if-no-files-found: error
