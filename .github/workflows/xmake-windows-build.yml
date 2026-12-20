@@ -115,10 +115,41 @@ jobs:
           xmake f @configArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           xmake build -j 4
-      - name: Run tests
-        run: xmake test -v
-      - name: Install SDK
-        run: xmake install -o dist -y
+      - name: Install SDK, run tests and verify release layout
+        shell: pwsh
+        run: |
+          xmake install -o dist -y
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          # Match CMake: test the installed DLL and ship it only under lib.
+          $dll = 'dist/lib/rime.dll'
+          Copy-Item -LiteralPath $dll -Destination 'build/test/rime.dll' -Force
+          xmake test -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $duplicate = 'dist/bin/rime.dll'
+          if (Test-Path -LiteralPath $duplicate) {
+            if ((Get-FileHash -LiteralPath $dll).Hash -ne (Get-FileHash -LiteralPath $duplicate).Hash) {
+              throw 'The installed rime.dll copies differ'
+            }
+            Remove-Item -LiteralPath $duplicate
+          }
+
+          # Tools still link to rime.dll. Verify the single-copy SDK without
+          # picking up a DLL from the build tree or an existing installation.
+          $libDir = (Resolve-Path -LiteralPath 'dist/lib').Path
+          $oldPath = $env:PATH
+          Push-Location -LiteralPath 'dist/bin'
+          try {
+            $env:PATH = "$libDir;${env:SystemRoot}\System32;${env:SystemRoot}"
+            $usage = & ./rime_deployer.exe
+            if ($LASTEXITCODE -ne 0 -or ($usage -join "`n") -notmatch '(?m)^Usage:') {
+              throw 'Could not start rime_deployer with the release DLL'
+            }
+          } finally {
+            $env:PATH = $oldPath
+            Pop-Location
+          }
       - name: Stage dependency SDK
         shell: pwsh
         run: |
