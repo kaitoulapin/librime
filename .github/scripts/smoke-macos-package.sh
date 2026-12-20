@@ -10,6 +10,21 @@ cd "$scratch"
 tar -xjf "$archive"
 sdk="$scratch/dist"
 
+# Check the actual ABI install name on this slice, not only the filenames.
+rime_lib="$sdk/lib/librime.dylib"
+soname='@rpath/librime.1.dylib'
+test "$(readlink "$rime_lib")" = librime.1.dylib
+versioned=$(readlink "$sdk/lib/librime.1.dylib")
+case "$versioned" in
+  librime.1.*.dylib) test -f "$sdk/lib/$versioned" ;;
+  *) echo "Invalid versioned rime dylib: $versioned" >&2; exit 1 ;;
+esac
+xcrun otool -arch "$arch" -D "$rime_lib" | grep -Fx "$soname"
+xcrun otool -arch "$arch" -L "$rime_lib" | grep -F "$soname (compatibility version 1.0.0,"
+for dependent in "$sdk"/bin/rime_* "$sdk"/lib/rime-plugins/*.dylib; do
+  xcrun otool -arch "$arch" -L "$dependent" | grep -F "$soname ("
+done
+
 # A unique config and dictionary names prevent OpenCC from silently using an
 # installed copy or the Xmake package cache if the archive is incomplete.
 python3 - "$sdk/share/opencc" <<'PY'
