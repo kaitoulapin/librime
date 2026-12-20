@@ -237,6 +237,8 @@ target("rime")
         end
         if target:is_plat("linux") then
             target:add("syslinks", "pthread", "dl")
+        elseif target:is_plat("android") and has_config("logging") then
+            target:add("syslinks", "log")
         elseif target:is_plat("macosx") then
             target:add("syslinks", "pthread")
         elseif target:is_plat("windows") and target:has_tool("cc", "gcc", "gxx") then
