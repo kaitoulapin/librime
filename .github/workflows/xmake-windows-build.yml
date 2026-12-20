@@ -127,7 +127,7 @@ jobs:
           foreach ($part in @('bin', 'include', 'lib', 'share')) {
             New-Item -ItemType Directory -Force (Join-Path $stage $part) | Out-Null
           }
-          $root = Join-Path $HOME '.xmake\packages'
+          $root = Join-Path $env:LOCALAPPDATA '.xmake\packages'
           $names = @('boost', 'leveldb', 'yaml-cpp', 'marisa', 'opencc', 'snappy',
                      'rapidjson', 'tclap', 'darts', 'gtest', 'utfcpp')
           foreach ($name in $names) {
