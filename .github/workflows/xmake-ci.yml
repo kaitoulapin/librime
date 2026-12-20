@@ -24,6 +24,8 @@ jobs:
 
   macos:
     uses: ./.github/workflows/xmake-macos-build.yml
+    with:
+      rime_plugins: hchunhui/librime-lua lotem/librime-octagram rime/librime-predict
 
   windows:
     uses: ./.github/workflows/xmake-windows-build.yml

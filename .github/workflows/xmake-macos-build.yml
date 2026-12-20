@@ -7,12 +7,18 @@ on:
         default: ${{ github.repository }}
         required: false
         type: string
+      rime_plugins:
+        default: ''
+        required: false
+        type: string
 
 jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runs-on }}
     timeout-minutes: 180
+    env:
+      RIME_PLUGINS: ${{ inputs.rime_plugins }}
     strategy:
       fail-fast: false
       matrix:
@@ -38,24 +44,73 @@ jobs:
           package-cache-key: ${{ matrix.name }}-xmake-managed
       - name: Configure build metadata
         run: echo "git_ref_name=$(git describe --always)" >> "$GITHUB_ENV"
-      - name: Build and install
+      - name: Prepare pinned plugin sources
         run: |
-          xmake f -m release -a ${{ matrix.arch }} -y
+          if [ -n "${RIME_PLUGINS:-}" ]; then
+            bash ./action-install-plugins-macos.sh
+            for entry in \
+              "plugins/lua e4f42df4b6fe12c448926cf6d0a46fe594d92d9f" \
+              "plugins/octagram 57d18b9f58e5284bd891d559f6bdd16cf60341e9" \
+              "plugins/predict 920bd41ebf6f9bf6855d14fbe80212e54e749791"; do
+              set -- $entry
+              git -C "$1" fetch --depth 1 origin "$2"
+              git -C "$1" checkout --detach "$2"
+            done
+            git -C plugins/lua/thirdparty fetch --depth 1 origin 9e5bb71db1544913f8005dadc3df8439c00d08b7
+            git -C plugins/lua/thirdparty checkout --detach 9e5bb71db1544913f8005dadc3df8439c00d08b7
+            {
+              echo "RIME_PLUGINS=${RIME_PLUGINS}"
+              echo "librime $(git describe --always)"
+              for entry in \
+                "hchunhui/librime-lua plugins/lua" \
+                "lotem/librime-octagram plugins/octagram" \
+                "rime/librime-predict plugins/predict"; do
+                set -- $entry
+                echo "$1"
+                git -C "$2" describe --always
+              done
+            } > version-info.txt
+          fi
+      - name: Build and test arm64 with modular plugins
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '11.0'
+        run: |
+          xmake f -m release -a arm64 --modular_plugins=y -y
           xmake build -j 4
-          xmake install -o dist -y
-      - name: Run tests
-        run: xmake test -v
+          xmake test -v
+          xmake install -o dist-arm64 -y
+      - name: Build x86_64 slice for universal packaging
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '10.15'
+        run: |
+          xmake f -m release -a x86_64 --modular_plugins=y -y
+          xmake build -j 4
+          xmake install -o dist-x86_64 -y
       - name: Create distributable
         if: matrix.create-distributable
         run: |
-          {
-            echo "RIME_PLUGINS="
-            echo "librime $(git describe --always)"
-          } > version-info.txt
-          tar -cjvf "rime-${git_ref_name}-macOS-${{ matrix.arch }}.tar.bz2" dist version-info.txt
+          rm -rf dist
+          cp -R dist-arm64 dist
+          find dist-arm64/bin dist-arm64/lib -type f | while IFS= read -r arm; do
+            rel="${arm#dist-arm64/}"
+            x86="dist-x86_64/$rel"
+            if [ ! -f "$x86" ]; then continue; fi
+            case "$rel" in
+              lib/pkgconfig/*|*/include/*) continue ;;
+            esac
+            lipo -create "$arm" "$x86" -output "dist/$rel.universal"
+            mv "dist/$rel.universal" "dist/$rel"
+          done
+          if [ ! -f version-info.txt ]; then
+            {
+              echo "RIME_PLUGINS="
+              echo "librime $(git describe --always)"
+            } > version-info.txt
+          fi
+          tar -cjvf "rime-${git_ref_name}-macOS-universal.tar.bz2" dist version-info.txt
       - name: Upload artifact
         if: matrix.create-distributable
         uses: actions/upload-artifact@v7
         with:
-          name: artifact-macOS-${{ matrix.arch }}
-          path: rime-${{ env.git_ref_name }}-macOS-${{ matrix.arch }}.tar.bz2
+          name: artifact-macOS-universal
+          path: rime-${{ env.git_ref_name }}-macOS-universal.tar.bz2

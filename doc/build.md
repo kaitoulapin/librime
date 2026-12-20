@@ -61,6 +61,7 @@ mode pass their directory explicitly when running tests, for example
 | `--data=y\|n` | `n` | Install `data/preset/*.yaml` when that optional data directory is present. |
 | `--private_headers=y\|n` | `n` | Install private plugin headers as well. |
 | `--merged_plugins=y\|n` | `n` | Compile pinned Lua, Octagram and Predict sources under `plugins/` into `rime`; used for the Windows MSVC bundles. |
+| `--modular_plugins=y\|n` | `n` | Build Lua, Octagram and Predict as separate plugin libraries under `lib/rime-plugins`; used for macOS releases. |
 | `--asan=y\|n` | `n` | AddressSanitizer for first-party GCC/Clang targets on Unix. |
 | `--rime_data_dir=NAME`, `--rime_plugins_dir=NAME` | `rime-data`, `rime-plugins` | Runtime directory names compiled into the library and metadata. |
 
@@ -85,7 +86,8 @@ No generated configuration header is written below `src/`.
 `xmake install -o PREFIX` installs public C headers, the import/static library,
 the MSVC/Clang DLL, import library and PDB in `lib/`, the public tools in `bin/`,
 preset data when present and enabled, `rime.pc` on non-MSVC toolchains, and the
-legacy CMake lookup module under `share/cmake/rime/`. The installed MSVC layout
+modern `Rime::Rime` imported target and legacy variables under
+`share/cmake/rime/`. The installed MSVC layout
 keeps `rime.dll` in `lib/` for compatibility with existing SDK consumers.
 `rime.pc` derives its prefix from `${pcfiledir}` so staged SDKs are
 relocatable, and its `Libs.private` records dependency link flags for static

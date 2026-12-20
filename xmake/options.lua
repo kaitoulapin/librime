@@ -65,6 +65,11 @@ option("merged_plugins")
     set_description("Compile pinned Lua, Octagram and Predict sources into librime")
 option_end()
 
+option("modular_plugins")
+    set_default(false)
+    set_description("Build pinned Lua, Octagram and Predict as separate rime plugin libraries")
+option_end()
+
 option("asan")
     set_default(false)
     set_description("Enable AddressSanitizer for first-party GCC/Clang targets on Unix")
