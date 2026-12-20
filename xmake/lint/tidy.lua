@@ -23,6 +23,7 @@ task("tidy")
             {nil, "source", "kv", nil, "Check just this source file from the database"},
             {nil, "clang-tidy", "kv", nil, "Path to clang-tidy"},
             {nil, "run-clang-tidy", "kv", nil, "Path to run-clang-tidy or its Python script"},
+            {nil, "clang-apply-replacements", "kv", nil, "Path to the replacement tool used by --fix"},
         },
     }
     on_run(function()
@@ -37,33 +38,38 @@ task("tidy")
             raise("--prepare and --fix cannot be combined")
         end
 
-        local clang = option.get("clang-tidy")
-        if not clang then
-            local tool = find_tool("clang-tidy")
-            clang = tool and tool.program
-        end
-        if not clang then
-            raise("clang-tidy not found; install the LLVM tools or pass --clang-tidy")
-        end
-
+        -- Export before provisioning host tools so their package lookup does
+        -- not affect the active project's package metadata in the database.
         local output = path.absolute(option.get("database-dir") or "build-tidy", root)
         os.mkdir(output)
         task.run("project", {kind = "compile_commands", lsp = "clangd", outputdir = output})
         assert(os.isfile(path.join(output, "compile_commands.json")),
                "Xmake did not export compile_commands.json")
+
+        local tools = import("lint.host-tools", {rootdir = path.join(root, "xmake")})
+        local clang = option.get("clang-tidy")
+        local managed = not clang
+        if managed then
+            clang = tools.executable("clang-tidy", "23.1.7")
+        end
         os.execv(clang, {"--verify-config"}, {curdir = root})
         os.execv(clang, {"--version"}, {curdir = root})
         if prepare then
             return
         end
 
+        local tool_dir = path.directory(clang)
         local runner = option.get("run-clang-tidy")
         if not runner then
-            local driver = find_tool("run-clang-tidy")
-            runner = driver and driver.program or find_file("run-clang-tidy.py", {path.directory(clang)})
+            runner = find_file("run-clang-tidy.py", {tool_dir}) or
+                     find_file("run-clang-tidy", {tool_dir})
+            if not runner and not managed then
+                local driver = find_tool("run-clang-tidy")
+                runner = driver and driver.program
+            end
         end
         if not runner then
-            raise("run-clang-tidy not found; install the LLVM tools or pass --run-clang-tidy")
+            raise("run-clang-tidy not found; pass --run-clang-tidy or use managed clang-tidy")
         end
 
         local separator = "[/\\\\]"
@@ -96,16 +102,23 @@ task("tidy")
         local args = {"-p", output, "-clang-tidy-binary", clang, "-source-filter=" .. filter}
         if fix then
             table.join2(args, {"-fix", "-format"})
+            local replacements = option.get("clang-apply-replacements")
+            if not replacements then
+                local exe = is_host("windows") and "clang-apply-replacements.exe" or "clang-apply-replacements"
+                local sibling = path.join(tool_dir, exe)
+                if os.isfile(sibling) then
+                    replacements = sibling
+                end
+            end
+            if replacements then
+                table.join2(args, {"-clang-apply-replacements-binary", replacements})
+            end
         else
             table.join2(args, {"-quiet", "-warnings-as-errors=*"})
         end
         local program = runner
-        if runner:endswith(".py") then
-            local python = find_tool("python3") or find_tool("python")
-            if not python then
-                raise("Python is required to run " .. runner)
-            end
-            program = python.program
+        if runner:endswith(".py") or (is_host("windows") and path.extension(runner) == "") then
+            program = tools.python()
             table.insert(args, 1, runner)
         end
         os.execv(program, args, {curdir = root})

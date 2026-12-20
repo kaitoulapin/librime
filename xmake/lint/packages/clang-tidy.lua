@@ -1,0 +1,17 @@
+rime_define_clang_wheel("clang-tidy", "23.1.7", {
+    {"macosx", "x86_64", "57/09/a176ea1c10d65c3999467ad7aa7fa990795ca8a4c933d5a34a772e1e4fa3",
+     "macosx_10_9_x86_64",
+     "f9d8200f7eff62b9f66aea9efbb6641ae96d54a55ba1f2a3aee0f21113d3db88"},
+    {"macosx", "arm64", "0a/f6/73a789740819623e0915265652b89104c6ef85162da043f9a2f17c33c547",
+     "macosx_11_0_arm64",
+     "86314492bb85505022c0ce734b19cfb1e85e0c3337974a93e8d6eed7200cf36d"},
+    {"linux", "arm64", "65/92/16d78c4be8cb8ae0c4a36df1cfc12cee2adaa2edb2da3613a5a4fff48f7a",
+     "manylinux_2_26_aarch64.manylinux_2_28_aarch64",
+     "70648c5a8a452bceb6f063d8a5f14bff2dd03ab79b13bbb331909ece9044ec3c"},
+    {"linux", "x86_64", "9e/16/8a93d3254168e76815c67fa55a8ac5d6273ed679a47a2d9405d915bb06af",
+     "manylinux_2_27_x86_64.manylinux_2_28_x86_64",
+     "214aa1dc4a7ddb08b526b12019dea94735b1ed965663b05919f2ad73da1a67ed"},
+    {"windows", "x64", "8d/3f/b137a40cfd586f3565fdd3ef9bef8276596b98306bf7f1c4fec3ccea85b1",
+     "win_amd64",
+     "c74bcd3cc490c777dce5ea3176907f19a5ff7b0fb106c5bdfbb45a2d2bb7fbe1"},
+})

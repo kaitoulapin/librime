@@ -35,14 +35,21 @@ and glibc Linux on x64/ARM64; on other hosts or to use system tools, pass
 
 Use `xmake lint --list-files` to list the inputs without installing tools,
 or `xmake lint --fix` to edit the selected files.
-Use `xmake tidy` for clang-tidy. It exports a compilation database under
-`build-tidy/` from the active Xmake configuration, then checks first-party
-translation units without building or editing them. Install clang-tidy and
-run-clang-tidy from the same LLVM release first. For a Debug analysis, configure
-with `xmake f -m debug` before running the task. Use `--prepare` to generate
-the database and validate the checks without analyzing, `--source=PATH` to
-check a single file, or `--fix` to apply fix-its to source files.
+Use `xmake tidy` to check first-party translation units. It exports
+`compile_commands.json` from the active Xmake configuration to `build-tidy/`.
+The pinned clang-tidy wheel (23.1.7) includes the matching driver, resource
+headers and clang-apply-replacements. It is installed only when tidy is run.
+Xmake uses an available Python 3.10+ for the driver or provisions a host
+interpreter if needed. Use `-y` to accept package installation non-interactively.
 
+Use `--prepare` to export the database and validate `.clang-tidy` without
+running the driver, `--source=PATH` to check one translation unit, or `--fix`
+to apply fix-its. For a Debug analysis, run `xmake f -m debug` first.
+The managed tidy build covers x64 Windows and x64/ARM64 macOS and glibc Linux.
+On other hosts, or to use an LLVM installation you already have, pass
+`--clang-tidy` and `--run-clang-tidy`; with `--fix`, use the matching
+`clang-apply-replacements` next to clang-tidy, on PATH, or pass its location
+with `--clang-apply-replacements`.
 ## Dependencies
 
 `--deps=managed` is the default. Versions are fixed in
