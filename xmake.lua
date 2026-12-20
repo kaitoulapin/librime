@@ -347,7 +347,7 @@ if shared and has_config("tools") then
             end)
             after_install(function (target)
                 local installdir = target:installdir()
-                local exe = path.join(installdir, "bin", target:name() .. (is_plat("windows") and ".exe" or ""))
+                local exe = path.join(installdir, "bin", target:name() .. (is_plat("windows", "mingw") and ".exe" or ""))
                 local pdb = path.join(installdir, "bin", target:name() .. ".pdb")
                 os.tryrm(pdb)
                 if not tool.public then
@@ -404,7 +404,7 @@ if shared and has_config("tests") then
         end)
         after_install(function (target)
             local installdir = target:installdir()
-            os.tryrm(path.join(installdir, "bin", "rime_test" .. (is_plat("windows") and ".exe" or "")))
+            os.tryrm(path.join(installdir, "bin", "rime_test" .. (is_plat("windows", "mingw") and ".exe" or "")))
             os.tryrm(path.join(installdir, "bin/rime_test.pdb"))
         end)
         add_tests("rime", {rundir = "$(builddir)/test"})
