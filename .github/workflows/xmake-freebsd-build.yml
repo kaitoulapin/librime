@@ -24,8 +24,7 @@ jobs:
           copyback: false
           prepare: |
             set -eu
-            # xmake-io is available on the amd64 quarterly repository.
-            # Select one signed ports repository for the entire dependency set.
+            # Use the same signed quarterly repository for all system dependencies.
             mkdir -p /usr/local/etc/pkg/repos
             cat > /usr/local/etc/pkg/repos/FreeBSD.conf <<'EOF'
             FreeBSD-ports: {
@@ -38,8 +37,21 @@ jobs:
             EOF
             pkg update -f -r FreeBSD-ports
             pkg install -y -r FreeBSD-ports \
-              xmake-io boost-libs leveldb marisa-trie zh-opencc yaml-cpp utf8cpp googletest cmake
-            pkg info xmake-io zh-opencc
+              git gmake pkgconf readline boost-libs leveldb marisa-trie \
+              zh-opencc yaml-cpp utf8cpp googletest cmake
+            pkg info zh-opencc
+
+            # The ports version is below librime's Xmake minimum.
+            bootstrap="$(mktemp -d)"
+            git clone --depth 1 --branch v3.1.3 --recurse-submodules --shallow-submodules \
+              https://github.com/xmake-io/xmake.git "$bootstrap/xmake"
+            (
+              cd "$bootstrap/xmake"
+              export LDFLAGS="-lexecinfo"
+              ./configure --prefix=/usr/local
+              gmake -j4
+              gmake install
+            )
           run: |
             set -eu
             freebsd-version
