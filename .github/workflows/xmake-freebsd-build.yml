@@ -24,7 +24,22 @@ jobs:
           copyback: false
           prepare: |
             set -eu
-            pkg install -y xmake-io boost-libs leveldb marisa-trie opencc yaml-cpp utf8cpp googletest cmake
+            # xmake-io is available on the amd64 quarterly repository.
+            # Select one signed ports repository for the entire dependency set.
+            mkdir -p /usr/local/etc/pkg/repos
+            cat > /usr/local/etc/pkg/repos/FreeBSD.conf <<'EOF'
+            FreeBSD-ports: {
+              url: "pkg+https://pkg.FreeBSD.org/${ABI}/quarterly",
+              mirror_type: "srv",
+              signature_type: "fingerprints",
+              fingerprints: "/usr/share/keys/pkg",
+              enabled: yes
+            }
+            EOF
+            pkg update -f -r FreeBSD-ports
+            pkg install -y -r FreeBSD-ports \
+              xmake-io boost-libs leveldb marisa-trie zh-opencc yaml-cpp utf8cpp googletest cmake
+            pkg info xmake-io zh-opencc
           run: |
             set -eu
             freebsd-version
