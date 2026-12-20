@@ -14,7 +14,7 @@ end
 function rime_add_runtime_deps()
     add_deps("rime")
     local libraries = rime_split_libraries()
-    if #libraries > 0 and is_plat("linux", "bsd") then
+    if is_config("library", "shared") and (is_plat("linux") or (#libraries > 0 and is_plat("bsd"))) then
         -- Alongside the build-tree rpath, keep installed tools relocatable.
         add_rpathdirs("$ORIGIN/../lib")
     end

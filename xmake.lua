@@ -118,7 +118,8 @@ target("rime")
         add_values("rime.plugin_config_error", plugin_config_error)
     end
     set_kind(shared and "shared" or "static")
-    if separate_libs and is_plat("linux", "bsd") then
+    if (shared and is_plat("linux")) or (separate_libs and is_plat("bsd")) then
+        -- Set the ELF SONAME before Xmake computes the versioned links.
         add_rules("rime.component_library")
     end
     if shared and is_plat("macosx") then
