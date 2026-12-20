@@ -60,12 +60,20 @@ mode pass their directory explicitly when running tests, for example
 | `--timestamp=y\|n` | `y` | Timestamp in generated schema artifacts. |
 | `--data=y\|n` | `n` | Install `data/preset/*.yaml` when that optional data directory is present. |
 | `--private_headers=y\|n` | `n` | Install private plugin headers as well. |
+| `--merged_plugins=y\|n` | `n` | Compile pinned Lua, Octagram and Predict sources under `plugins/` into `rime`; used for the Windows MSVC bundles. |
 | `--asan=y\|n` | `n` | AddressSanitizer for first-party GCC/Clang targets on Unix. |
 | `--rime_data_dir=NAME`, `--rime_plugins_dir=NAME` | `rime-data`, `rime-plugins` | Runtime directory names compiled into the library and metadata. |
 
 There is no environment-variable compatibility layer for the old CMake and
 batch options. In particular `BUILD_STATIC` (static dependencies) and
 `BUILD_SHARED_LIBS` (library kind) are separate choices here.
+
+For Windows MSVC bundles, CI materializes the plugin sources with
+`action-install-plugins-windows.bat` and then checks out fixed revisions:
+librime-lua `e4f42df4b6fe12c448926cf6d0a46fe594d92d9f`, its Lua 5.4.9
+thirdparty tree `9e5bb71db1544913f8005dadc3df8439c00d08b7`,
+librime-octagram `57d18b9f58e5284bd891d559f6bdd16cf60341e9`, and
+librime-predict `920bd41ebf6f9bf6855d14fbe80212e54e749791`.
 
 ## Output and installation
 

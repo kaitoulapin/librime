@@ -88,14 +88,15 @@ target("rime")
         add_defines("RIME_EXTRA_MODULES=(lua)(octagram)(predict)")
         add_defines("LUA_COMPAT_5_3")
         add_includedirs(
+            "plugins/lua/thirdparty/lua5.4",
             "plugins/lua/src",
             "plugins/lua/src/lib",
-            "plugins/lua/thirdparty/lua5.4",
             "plugins/octagram/src",
             "plugins/predict/src")
         add_files(
             "plugins/lua/src/*.cc",
             "plugins/lua/src/lib/*.cc",
+            "plugins/lua/src/lib/*.c",
             "plugins/octagram/src/*.cc",
             "plugins/predict/src/*.cc")
         add_files("plugins/lua/thirdparty/lua5.4/*.c",
