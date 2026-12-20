@@ -37,9 +37,17 @@ rule("rime.policy")
         if target:is_plat("windows") and target:has_tool("cc", "cl", "clang_cl") then
             target:add("cxflags", "/Zc:__cplusplus", "/wd4244", "/wd4996")
             if is_mode("release") then
-                target:add("cxflags", "/Zi", "/FS")
-                target:add("ldflags", "/DEBUG", "/OPT:REF", "/OPT:ICF")
-                target:add("shflags", "/DEBUG", "/OPT:REF", "/OPT:ICF")
+                local debug_link = "/DEBUG"
+                if target:is_arch("x86") and target:has_tool("cc", "cl") then
+                    -- Keep x86 debug records with their objects so a shared
+                    -- compiler PDB cannot leave release symbols without lines.
+                    target:add("cxflags", "/Z7")
+                    debug_link = "/DEBUG:FULL"
+                else
+                    target:add("cxflags", "/Zi", "/FS")
+                end
+                target:add("ldflags", debug_link, "/OPT:REF", "/OPT:ICF")
+                target:add("shflags", debug_link, "/OPT:REF", "/OPT:ICF")
             end
             if target:kind() == "shared" or target:kind() == "binary" then
                 target:add("ldflags", "/LARGEADDRESSAWARE")

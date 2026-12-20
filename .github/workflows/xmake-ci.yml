@@ -15,6 +15,7 @@ on:
       - '.github/workflows/xmake-*.yml'
       - '.github/scripts/smoke-macos-package.*'
       - '.github/scripts/merge-macos-universal.py'
+      - '.github/scripts/check-pdb-lines.py'
   workflow_dispatch:
 
 permissions:

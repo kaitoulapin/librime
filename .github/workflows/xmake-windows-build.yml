@@ -150,6 +150,14 @@ jobs:
             $env:PATH = $oldPath
             Pop-Location
           }
+      - name: Verify x86 release PDB source lines
+        if: matrix.compiler == 'msvc' && matrix.arch == 'x86'
+        shell: pwsh
+        run: |
+          $checkArgs = @('dist/lib/rime.pdb')
+          if ($env:RIME_PLUGINS) { $checkArgs += '--require-plugins' }
+          python .github/scripts/check-pdb-lines.py @checkArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Stage dependency SDK
         shell: pwsh
         run: |
