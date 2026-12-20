@@ -12,7 +12,9 @@ if is_config("deps", "managed") then
     set_policy("package.precompiled", false)
 end
 
-if is_plat("windows") and is_config("deps", "managed") then
+if is_plat("windows") then
+    -- Every native Windows target, including local system-dependency builds,
+    -- must embed the matching static CRT in its binaries and managed packages.
     set_runtimes(is_mode("debug") and "MTd" or "MT")
 end
 
