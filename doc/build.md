@@ -106,18 +106,21 @@ be removed:
   [Xmake CI](../.github/workflows/xmake-ci.yml), organized into reusable
   per-OS workflows like the legacy pipeline, now builds, links and
   runs the tests and installs the SDK with managed dependencies on Linux
-  x64/arm64 with GCC and Clang, macOS x64/arm64, and Windows
-  x64/x86/arm64 with MSVC. Windows x64 Clang also passes after the workflow
-  installs a checksum-pinned LLVM 22.1.8, since the hosted image's LLVM 20 is
-  rejected by its Visual Studio 2026 STL. Linux x64 GCC Debug and Linux x64
-  Clang AddressSanitizer Debug are also gated. MinGW, macOS universal
-  artifacts, Windows Debug, the remaining sanitizer combinations and release
-  packaging still need equivalent lanes. The system-dependency mode has been
-  exercised locally on Windows x64 MSVC only.
+  x64/arm64 with GCC and Clang, macOS arm64, Windows x64/x86/arm64 with
+  MSVC, Windows x64/arm64 Clang, and Windows MinGW UCRT64. Windows x64 Clang
+  also passes after the workflow installs a checksum-pinned LLVM 22.1.8,
+  since the hosted image's LLVM 20 is rejected by its Visual Studio 2026 STL.
+  Linux x64 GCC Debug and Linux x64 Clang AddressSanitizer Debug are also
+  gated. macOS universal artifacts, Windows Debug, the remaining sanitizer
+  combinations and release packaging still need equivalent lanes. The
+  system-dependency mode has been exercised locally on Windows x64 MSVC and
+  in the hosted MinGW lane.
 - Add the native plugin declaration/SDK described in the migration plan and
   port the external plugins used by releases. Until then the CMake build stays
-  authoritative for plugin bundles. The old top-level `plugins` variables are
-  not read by Xmake. A Windows probe that linked the sample as a separate DLL
+  authoritative for plugin bundles outside Windows. The old top-level `plugins` variables are
+  not read by Xmake. Windows MSVC, Clang and MinGW now compile pinned Lua,
+  Octagram and Predict sources into librime; the merged-plugin switch is not
+  a general external plugin SDK. A Windows probe that linked the sample as a separate DLL
   against `rime.dll` failed on unexported private C++ symbols such as
   `rime::UniqueTranslation`; the plugin boundary needs an explicit exported
   interface rather than a mechanical translation of the CMake object-library
@@ -125,10 +128,10 @@ be removed:
 - Add separate `rime-dict`/`rime-gears`/`rime-levers` products and the sample
   plugin, then switch CI, Docker and release packaging. They still use the
   legacy build on this branch.
-- Export transitive static-link requirements through the installed CMake and
-  pkg-config metadata. The current `rime.pc` records the shared-library link
-  (`-lrime`); consumers of the static archive still need to supply its
-  third-party dependencies explicitly.
+- Export transitive static-link requirements through the installed CMake
+  package metadata. `rime.pc` now records dependency flags in `Libs.private`
+  for `pkg-config --static`, but the legacy CMake lookup module does not yet
+  export an imported static target with the same requirements.
 - Make the test gate deterministic on local Windows. The hosted Windows lane
   passed, but local full-suite runs intermittently failed one `CacheDbTest`
   case with LevelDB reporting that it could not replace
