@@ -36,9 +36,6 @@ jobs:
       - name: Checkout last commit
         uses: actions/checkout@v7
 
-      - name: Install clang-format
-        run: ./action-install-clang-tools.sh
-
       - name: Set up Xmake
         uses: xmake-io/github-action-setup-xmake@v1
         with:
@@ -46,7 +43,7 @@ jobs:
           package-cache: false
 
       - name: Format Check
-        run: xmake lint
+        run: xmake lint -y
 
   linux:
     needs: lint

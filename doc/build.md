@@ -25,14 +25,16 @@ Targets can also be built individually, for example `xmake build rime` or
 
 ## Formatting check
 
-Run `xmake lint` with clang-format on PATH; CI uses the LLVM major pinned in
-[`xmake/lint/llvm-major.txt`](../xmake/lint/llvm-major.txt). This checks only
-first-party C++ sources and headers and does not edit them by default. Use
-`xmake lint --list-files` to inspect the scope, or
-`xmake lint --clang-format=/path/to/clang-format` to select an executable.
-This check does not configure or build librime. Use `xmake lint --fix`
-only when you want to edit the selected files.
+Run `xmake lint` to check first-party C++ sources and headers without editing
+them. The task installs a pinned prebuilt clang-format (23.1.8) for the host
+on first use and reuses Xmake's package cache. Use `-y` to accept installation
+non-interactively. No Python, LLVM compiler installation or configured
+librime build is needed for lint. The managed package covers Windows, macOS
+and glibc Linux on x64/ARM64; on other hosts or to use system tools, pass
+`--clang-format=/path/to/clang-format`.
 
+Use `xmake lint --list-files` to list the inputs without installing tools,
+or `xmake lint --fix` to edit the selected files.
 Use `xmake tidy` for clang-tidy. It exports a compilation database under
 `build-tidy/` from the active Xmake configuration, then checks first-party
 translation units without building or editing them. Install clang-tidy and

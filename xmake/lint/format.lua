@@ -11,7 +11,6 @@ task("lint")
     }
     on_run(function()
         import("core.base.option")
-        import("lib.detect.find_tool")
         local projectdir = os.projectdir()
         local extensions = {[".cc"] = true, [".cpp"] = true, [".cxx"] = true,
                             [".h"] = true, [".hpp"] = true}
@@ -35,12 +34,8 @@ task("lint")
 
         local program = option.get("clang-format")
         if not program then
-            local tool = find_tool("clang-format")
-            if not tool then
-                local major = io.readfile(path.join(projectdir, "xmake/lint/llvm-major.txt")):trim()
-                raise("clang-format not found; install clang-format %s (the CI version) or pass --clang-format", major)
-            end
-            program = tool.program
+            local tools = import("lint.host-tools", {rootdir = path.join(projectdir, "xmake")})
+            program = tools.executable("clang-format", "23.1.8")
         end
         os.execv(program, {"--version"})
         local function run_batch(arguments)
