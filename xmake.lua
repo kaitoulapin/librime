@@ -95,14 +95,15 @@ end
 target("rime")
     set_kind(shared and "shared" or "static")
     if shared and is_plat("macosx") then
-        -- Set this before linker.soname configures the link and symlink rules.
-        local version = (io.readfile(path.join(os.scriptdir(), "VERSION")):gsub("%s+", ""))
-        set_version(version, {soname = "1"})
-        -- Pass the install name as separate arguments so Clang's generic
-        -- linker helper does not append a second, unversioned install name.
-        add_shflags("-install_name", "@rpath/librime.1.dylib", {force = true})
-        add_shflags("-Wl,-compatibility_version,1.0.0",
-                    "-Wl,-current_version," .. version, {force = true})
+        on_load(function (target)
+            -- Load callbacks can read files and run before linker.soname config.
+            local version = (io.readfile(path.join(os.projectdir(), "VERSION")):gsub("%s+", ""))
+            target:set("version", version, {soname = "1"})
+            -- Use separate flags so the Clang helper does not append its default.
+            target:add("shflags", "-install_name", "@rpath/librime.1.dylib",
+                        "-Wl,-compatibility_version,1.0.0",
+                        "-Wl,-current_version," .. version, {force = true})
+        end)
     end
     add_rules("rime.policy")
     if shared then
