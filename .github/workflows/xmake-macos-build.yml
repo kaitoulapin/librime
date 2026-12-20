@@ -27,7 +27,6 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ inputs.repository }}
-          submodules: recursive
       - name: Set up Python
         uses: actions/setup-python@v6
         with:

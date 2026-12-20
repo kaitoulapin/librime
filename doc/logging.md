@@ -62,10 +62,9 @@ adb logcat -v threadtime -s rime.test:V     # logcat's own fields
 adb logcat -s rime.test:W                   # WARNING and above only
 ```
 
-`__android_log_write()` lives in `liblog`; the CMake build links `log`
-automatically, so a frontend that builds librime in-tree needs nothing extra.
-A frontend that links a prebuilt `librime.a` must add `log` to its own link
-line, after the archive:
+`__android_log_write()` lives in `liblog`. Xmake links `log` automatically for
+Android builds with logging enabled. A frontend that links a prebuilt
+`librime.a` must add `log` to its own link line, after the archive:
 
 ```cmake
 target_link_libraries(my_jni_lib rime log)

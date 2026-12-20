@@ -33,13 +33,13 @@ Features
 Install
 ===
 Follow the instructions to build librime on platforms other than Linux:
-  - [macOS](https://github.com/rime/librime/tree/master/README-mac.md)
-  - [Windows](https://github.com/rime/librime/tree/master/README-windows.md)
+  - [macOS](README-mac.md)
+  - [Windows](README-windows.md)
 
 Build dependencies
 ---
   - compiler with C++17 support
-  - [Xmake](https://xmake.io/) 3.1 or newer (the `xbuild` branch)
+  - [Xmake](https://xmake.io/) 3.1 or newer
   - libboost>=1.83
   - libleveldb
   - libmarisa
@@ -62,8 +62,8 @@ xmake install -o dist
 ```
 
 See [doc/build.md](doc/build.md) for options, system-dependency setup, the
-installed SDK layout and migration status. The legacy Make and CMake build
-entry points are retained temporarily. This fork requires
+installed SDK layout and CI coverage. This fork uses Xmake to build librime
+and no longer ships the old Make, CMake and batch build entry points. It requires
 [explicit plugin registration](doc/build.md#registering-an-additional-plugin)
 instead of automatic source discovery. CMake projects can still consume the
 installed SDK.
@@ -75,13 +75,6 @@ Runtime dependencies
   - libmarisa
   - libopencc
   - libyaml-cpp
-
-Build and install on Linux
----
-```
-make
-sudo make install
-```
 
 Packaging status
 ---

@@ -61,7 +61,7 @@ system libraries must match the configured CRT. Native Windows defaults to
 the static MSVC runtime (`/MT`, or `/MTd` for Debug), including managed packages.
 The two dependency modes are never mixed implicitly.
 
-Managed builds use OpenCC 1.4.2, matching the CMake submodule. The recipe builds
+Managed builds use OpenCC 1.4.2, matching the previous CMake baseline. The recipe builds
 the library and dictionaries together from the pinned upstream source release.
 
 OpenCC dictionaries are runtime data, not header dependencies. In `system`
@@ -129,7 +129,7 @@ xmake test "sample_test/*"
 This builds `rime-sample` and `sample_console`, and exposes `sample_test`
 when `--tests=y` (default). The console runs in its own build directory with
 the sample schema so it does not overwrite the other tools' default data.
-As in the CMake build, the sample is a shared-library-only option.
+The sample is a shared-library-only option.
 
 
 ### Selecting plugins
@@ -243,12 +243,12 @@ cmake --build build/sdk-smoke --config Release
 ctest --test-dir build/sdk-smoke -C Release --output-on-failure
 ```
 
-## Migration status
+For a Windows shared SDK, put its installed binary directory (by default
+`bin`) on PATH for the test process, or put `rime.dll` next to the consumer
+executable. CMake finds the import library at configure time, but Windows
+still needs to find the DLL at run time.
 
-This branch is being migrated incrementally. The native Xmake graph currently
-covers the monolithic shared or static `rime` library, its tools and
-`rime_test`. The following work is required before the legacy entry points can
-be removed:
+## Continuous integration and releases
 
 - [Commit CI](../.github/workflows/commit-ci.yml) runs one platform matrix
   for ordinary pushes, pull requests and manual runs: Linux x64/arm64 with
@@ -274,17 +274,17 @@ be removed:
   MinGW uses the `Windows-mingw-x64.tar.bz2` suffix. macOS ships a
   Universal `.tar.zst` with OpenCC runtime data; the old CMake-only
   macOS dependency archive is not published by Xmake.
-- Export transitive static-link requirements through the installed CMake
-  package metadata. `rime.pc` now records dependency flags in `Libs.private`
-  for `pkg-config --static`, but the legacy CMake lookup module does not yet
-  export an imported static target with the same requirements.
-- Make the test gate deterministic on local Windows. The hosted Windows lane
-  passed, but local full-suite runs intermittently failed one `CacheDbTest`
-  case with LevelDB reporting that it could not replace
-  `cache_db_test.userdb.ref/000002.dbtmp`. The failing case passes when rerun
-  in isolation; the file-replacement race or environment interaction still
-  needs triage.
 
-Pure consumer-side CMake files such as `cmake/RimeConfig.cmake` are metadata,
-not a second build system. They remain installed and usable with CMake
-projects consuming an installed librime.
+## Retired build entry points
+
+The old Makefile, top-level CMake project, Windows batch build and Git
+submodule bootstrap are no longer part of this fork. Configure with
+`xmake f`, then use `xmake build`, `xmake test`, `xmake install` or
+`xmake uninstall`. Use `xmake lint` and `xmake tidy` for the old Make lint
+targets. A normal Git checkout is sufficient.
+
+This does not remove consumer-side CMake support. The Xmake install still
+generates the CMake package and pkg-config files described above, and
+`test/installed-sdk` remains a CMake consumer test. The standalone
+`cmake/RimeConfig.cmake` is retained as a legacy lookup file; it is not
+used to build librime itself. Third-party packages may still use CMake.
