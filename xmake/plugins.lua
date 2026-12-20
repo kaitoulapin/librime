@@ -65,7 +65,7 @@ local function add_plugin_sources(name, merged)
     if name == "lua" then
         add_defines("LUA_COMPAT_5_3")
         local c_opts = {}
-        if merged or is_plat("windows", "mingw") then
+        if is_plat("windows", "mingw") then
             c_opts.defines = "LUA_BUILD_AS_DLL"
         end
         if not is_plat("windows") then
