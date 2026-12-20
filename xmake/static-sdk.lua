@@ -1,5 +1,5 @@
 -- Installation metadata for the static target. Never refer to the build cache.
-function install(target, installdir)
+function install(target)
     local result = {
         archives = {},
         system = {},
@@ -44,7 +44,7 @@ function install(target, installdir)
             end
         end
         assert(#selected > 0, "rime: the managed static SDK resolved no dependency archives")
-        local destination = path.join(installdir, "lib", "rime-deps")
+        local destination = path.join(target:libdir(), "rime-deps")
         os.mkdir(destination)
         for _, file in ipairs(selected) do
             os.cp(file, destination)

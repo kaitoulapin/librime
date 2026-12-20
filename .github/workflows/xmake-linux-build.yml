@@ -26,7 +26,7 @@ jobs:
           - { name: linux-arm64-clang, os: ubuntu-26.04-arm, flags: "--toolchain=clang", mode: release, cc: clang, cxx: clang++ }
           - { name: linux-x64-gcc-debug, os: ubuntu-latest, flags: "--toolchain=gcc", mode: debug, cc: gcc, cxx: g++ }
           - { name: linux-x64-clang-sanitizers, os: ubuntu-latest, flags: "--toolchain=clang --asan=y --ubsan=y", mode: debug, cc: clang, cxx: clang++, sanitizers: true }
-          - { name: linux-x64-gcc-split, os: ubuntu-latest, flags: "--toolchain=gcc --separate_libs=y", mode: release, cc: gcc, cxx: g++, installed_sdk: true }
+          - { name: linux-x64-gcc-split, os: ubuntu-latest, flags: "--toolchain=gcc --separate_libs=y --install_bindir=tools/bin --install_libdir=lib64 --install_datadir=assets/share --install_includedir=sdk/include", mode: release, cc: gcc, cxx: g++, installed_sdk: true, custom_layout: true }
           - { name: linux-x64-gcc-static, os: ubuntu-latest, flags: "--toolchain=gcc --library=static --tests=n", mode: release, cc: gcc, cxx: g++, installed_sdk: true, static: true }
     steps:
       - name: Checkout last commit
@@ -61,18 +61,50 @@ jobs:
         run: |
           relocated="$RUNNER_TEMP/rime sdk"
           mv dist "$relocated"
-          export PKG_CONFIG_PATH="$relocated/lib/pkgconfig"
+          bindir=bin
+          libdir=lib
+          datadir=share
+          if [ "${{ matrix.custom_layout }}" = "true" ]; then
+            bindir=tools/bin
+            libdir=lib64
+            datadir=assets/share
+          fi
+          export PKG_CONFIG_PATH="$relocated/$libdir/pkgconfig"
           unset LD_LIBRARY_PATH
-          test -f "$relocated/share/rime-data/opencc/t2s.json"
+          openccdir="$relocated/$datadir/rime-data/opencc"
+          python3 - "$openccdir" <<'PY'
+          import json
+          import shlex
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          root = Path(sys.argv[1]).resolve()
+          reported = subprocess.check_output(["pkg-config", "--variable=openccdir", "rime"], text=True)
+          assert Path(shlex.split(reported)[0]).resolve() == root
+          config = json.loads((root / "t2s.json").read_text(encoding="utf-8"))
+          def check(node):
+              if isinstance(node, dict):
+                  if isinstance(node.get("file"), str):
+                      assert (root / node["file"]).is_file(), node["file"]
+                  for value in node.values():
+                      check(value)
+              elif isinstance(node, list):
+                  for value in node:
+                      check(value)
+          check(config)
+          PY
           plugin=OFF
           if [ "${{ matrix.static }}" != "true" ]; then
-            "$relocated/bin/rime_deployer"
+            "$relocated/$bindir/rime_deployer"
+            LD_LIBRARY_PATH="$relocated/$libdir" RIME_TEST_OPENCC_DIR="$openccdir" \
+              ./build/test/rime_test --gtest_filter=OpenccTest.ConvertText_FullSentence
             plugin=ON
           fi
           for pkgconfig in OFF ON; do
             cmake -S test/installed-sdk -B "build/consumer-$pkgconfig" \
-              -DCMAKE_PREFIX_PATH="$relocated" -DRIME_TEST_PKGCONFIG="$pkgconfig" \
-              -DRIME_TEST_EXTERNAL_PLUGIN="$plugin" -DCMAKE_EXE_LINKER_FLAGS=-Wl,--as-needed
+              -DCMAKE_PREFIX_PATH="$relocated" -Drime_DIR="$relocated/$datadir/cmake/rime" \
+              -DRIME_TEST_PKGCONFIG="$pkgconfig" -DRIME_TEST_EXTERNAL_PLUGIN="$plugin" -DCMAKE_EXE_LINKER_FLAGS=-Wl,--as-needed
             cmake --build "build/consumer-$pkgconfig"
             ctest --test-dir "build/consumer-$pkgconfig" --output-on-failure
           done

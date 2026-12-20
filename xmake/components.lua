@@ -14,10 +14,7 @@ end
 function rime_add_runtime_deps()
     add_deps("rime")
     local libraries = rime_split_libraries()
-    if is_config("library", "shared") and is_plat("linux", "bsd") then
-        -- Alongside the build-tree rpath, keep installed tools relocatable.
-        add_rpathdirs("$ORIGIN/../lib")
-    end
+    add_rules("rime.installed_tool_rpath")
     for _, library in ipairs(libraries) do
         add_deps(library)
         if is_plat("linux", "bsd") then
@@ -73,14 +70,8 @@ function rime_define_split_libraries(add_plugin_sources)
             end
             if component.name == "rime-gears" and is_config("deps", "managed") then
                 after_install(function (target)
-                    local dictdir = path.join(target:pkg("opencc"):installdir(), "share", "opencc")
-                    assert(os.isfile(path.join(dictdir, "t2s.json")),
-                        "Managed OpenCC has no installed dictionaries")
-                    local datadir = target:is_plat("macosx") and "share" or
-                        path.join("share", get_config("rime_data_dir"))
-                    local dest = path.join(target:installdir(), datadir, "opencc")
-                    os.mkdir(dest)
-                    os.cp(path.join(dictdir, "*"), dest)
+                    local paths = import("install-paths", {rootdir = path.join(os.projectdir(), "xmake")})
+                    paths.opencc(target)
                 end)
             end
             if not has_config("logging") then

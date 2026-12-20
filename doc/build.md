@@ -167,6 +167,21 @@ separate `rime-deps` archive with installed headers, libraries, tools and
 OpenCC data. Tests and the extra console or benchmark executables are not
 installed.
 
+For a distributor-specific layout, choose directories at configure time so
+the installed tools' relative loader paths and the SDK metadata agree:
+
+```sh
+xmake f -m release --install_libdir=lib64 --install_bindir=bin --install_datadir=share --install_includedir=include
+xmake build
+xmake install -o "$pkgdir/usr"
+```
+
+These directories are relative to the install prefix. The staging path passed
+to `-o` is not embedded in the SDK. If `install_datadir` is outside CMake's
+normal search paths, set `rime_DIR` to its installed `cmake/rime` directory.
+Managed OpenCC dictionaries follow the selected data directory; on macOS the
+Universal package keeps the established `share/opencc` location.
+
 ### Check an installed SDK
 
 With managed dependencies, a static install includes its required archives

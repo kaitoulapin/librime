@@ -3,6 +3,7 @@
 // Distributed under the BSD License
 //
 #include <algorithm>
+#include <cstdlib>
 #include <memory>
 
 #include <gtest/gtest.h>
@@ -21,7 +22,13 @@ using namespace rime;
 // share/opencc/. These serve as a regression safety net for future OpenCC
 // upgrades. RIME_OPENCC_DICT_DIR is injected by CMake at compile time.
 
-static const path kOpenccDir{RIME_OPENCC_DICT_DIR};
+// An installed SDK smoke test can supply relocated runtime data explicitly.
+static const path kOpenccDir = [] {
+  if (const char* dir = std::getenv("RIME_TEST_OPENCC_DIR"); dir && *dir) {
+    return path(dir);
+  }
+  return path(RIME_OPENCC_DICT_DIR);
+}();
 
 // Returns true if |forms| contains |s|.
 static bool Contains(const vector<string>& forms, const string& s) {

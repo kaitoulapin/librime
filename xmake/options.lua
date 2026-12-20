@@ -101,6 +101,26 @@ option("ubsan")
     set_description("Enable non-recovering UndefinedBehaviorSanitizer for first-party GCC/Clang targets on Unix")
 option_end()
 
+option("install_bindir")
+    set_default("bin")
+    set_description("Install executable files under this relative directory")
+option_end()
+
+option("install_libdir")
+    set_default("lib")
+    set_description("Install libraries under this relative directory")
+option_end()
+
+option("install_includedir")
+    set_default("include")
+    set_description("Install headers under this relative directory")
+option_end()
+
+option("install_datadir")
+    set_default("share")
+    set_description("Install package data under this relative directory")
+option_end()
+
 option("rime_data_dir")
     set_default("rime-data")
     set_description("Installed Rime data directory name")
