@@ -124,6 +124,10 @@ target("rime")
         add_files("plugins/lua/src/lib/*.c", plugin_opts)
         add_files("plugins/lua/thirdparty/lua5.4/*.c",
             lua_c_opts)
+    elseif shared and has_config("modular_plugins") and is_plat("macosx") then
+        -- Register the loader itself; each plugin is loaded from lib/rime-plugins.
+        add_defines("RIME_EXTRA_MODULES=(plugins)")
+        add_files("plugins/plugins_module.cc")
     else
         add_defines("RIME_EXTRA_MODULES=")
     end
@@ -230,6 +234,15 @@ target("rime")
                     os.tryrm(installed)
                 end
             end
+        end
+        if target:is_plat("macosx") and is_config("deps", "managed") then
+            -- Ship the dictionaries from the same OpenCC package we linked.
+            local dictdir = target:pkg("opencc"):installdir("share", "opencc")
+            assert(os.isfile(path.join(dictdir, "t2s.json")),
+                "Managed OpenCC has no installed dictionaries")
+            local dest = path.join(installdir, "share", "opencc")
+            os.mkdir(dest)
+            os.cp(path.join(dictdir, "*"), dest)
         end
         os.mkdir(path.join(installdir, "share/cmake/rime"))
         local cmake = {

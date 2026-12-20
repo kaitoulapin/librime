@@ -90,6 +90,9 @@ jobs:
             } > version-info.txt
           fi
           tar -cjvf "rime-${git_ref_name}-macOS-arm64.tar.bz2" dist-arm64 version-info.txt
+      - name: Smoke test the extracted artifact
+        if: matrix.create-distributable
+        run: bash .github/scripts/smoke-macos-package.sh "rime-${git_ref_name}-macOS-arm64.tar.bz2"
       - name: Upload artifact
         if: matrix.create-distributable
         uses: actions/upload-artifact@v7

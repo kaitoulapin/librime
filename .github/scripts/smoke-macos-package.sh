@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+archive=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+compiler_source=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/smoke-macos-package.c
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+cd "$scratch"
+tar -xjf "$archive"
+sdk="$scratch/dist-arm64"
+
+# A unique config and dictionary names prevent OpenCC from silently using an
+# installed copy or the Xmake package cache if the archive is incomplete.
+python3 - "$sdk/share/opencc" <<'PY'
+import json
+from pathlib import Path
+import shutil
+import sys
+
+root = Path(sys.argv[1])
+
+def dict_files(node):
+    if isinstance(node, dict):
+        if isinstance(node.get("file"), str):
+            yield node
+        for value in node.values():
+            yield from dict_files(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from dict_files(value)
+
+for name in ("t2s.json", "s2hkp.json", "hk2sp.json"):
+    config = json.loads((root / name).read_text(encoding="utf-8"))
+    for entry in dict_files(config):
+        if not (root / entry["file"]).is_file():
+            raise SystemExit(f"{name}: missing packaged dictionary {entry['file']}")
+    if name == "t2s.json":
+        for entry in dict_files(config):
+            src = root / entry["file"]
+            dst = src.with_name("package-smoke-" + src.name)
+            shutil.copyfile(src, dst)
+            entry["file"] = str(dst.relative_to(root))
+        (root / "package-smoke.json").write_text(json.dumps(config), encoding="utf-8")
+PY
+
+mkdir -p user/build
+cat > user/build/default.yaml <<'YAML'
+schema_list:
+  - schema: package_smoke
+YAML
+cat > user/build/package_smoke.schema.yaml <<'YAML'
+schema:
+  schema_id: package_smoke
+  name: Package smoke test
+speller:
+  alphabet: abc
+engine:
+  segmentors: [abc_segmentor, fallback_segmentor]
+  translators: [lua_translator@package_smoke_translator]
+  filters: [simplifier]
+simplifier:
+  opencc_config: package-smoke.json
+YAML
+cat > user/rime.lua <<'LUA'
+function package_smoke_translator(input, seg)
+  if input == "a" then
+    yield(Candidate("smoke", seg.start, seg._end, "電話號碼", ""))
+  end
+end
+LUA
+
+unset DYLD_LIBRARY_PATH DYLD_FALLBACK_LIBRARY_PATH DYLD_INSERT_LIBRARIES
+"$sdk/bin/rime_deployer" > deployer-usage.txt
+grep -q '^Usage:' deployer-usage.txt
+xcrun clang -Wall -Wextra -Werror "$compiler_source" \
+  -I"$sdk/include" -L"$sdk/lib" -lrime -Wl,-rpath,@loader_path/dist-arm64/lib \
+  -o package-smoke
+./package-smoke "$scratch/user" "$sdk/share"
