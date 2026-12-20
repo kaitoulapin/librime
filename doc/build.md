@@ -27,11 +27,19 @@ Targets can also be built individually, for example `xmake build rime` or
 
 Run `xmake lint` with clang-format on PATH; CI uses the LLVM major pinned in
 [`xmake/lint/llvm-major.txt`](../xmake/lint/llvm-major.txt). This checks only
-first-party C++ sources and headers and never edits them. Use
+first-party C++ sources and headers and does not edit them by default. Use
 `xmake lint --list-files` to inspect the scope, or
 `xmake lint --clang-format=/path/to/clang-format` to select an executable.
-This check does not configure or build librime. The separate clang-tidy
-commands still use the CMake-generated compilation database.
+This check does not configure or build librime. Use `xmake lint --fix`
+only when you want to edit the selected files.
+
+Use `xmake tidy` for clang-tidy. It exports a compilation database under
+`build-tidy/` from the active Xmake configuration, then checks first-party
+translation units without building or editing them. Install clang-tidy and
+run-clang-tidy from the same LLVM release first. For a Debug analysis, configure
+with `xmake f -m debug` before running the task. Use `--prepare` to generate
+the database and validate the checks without analyzing, `--source=PATH` to
+check a single file, or `--fix` to apply fix-its to source files.
 
 ## Dependencies
 
@@ -158,6 +166,13 @@ libraries on Unix. To prefetch without configuring or building, run
 manifest are supported; arbitrary plugin directories are not scanned.
 
 ## Output and installation
+
+To remove an SDK installed by Xmake, run
+`xmake uninstall --installdir=PREFIX` from the same checkout and build
+configuration. The installer records extra generated/copied SDK files
+outside the installation prefix. Uninstall leaves unrelated or modified
+extra files alone. An older Xmake installation made before the inventory
+existed will not have those extra files recorded.
 
 Build-tree products are under `build/`: the shared library is in
 `build/<platform>/<arch>/<mode>/`, tools and their minimal data are in

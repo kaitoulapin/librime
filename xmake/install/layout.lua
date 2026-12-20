@@ -27,3 +27,10 @@ rule("rime.installed_tool_rpath")
         end
     end)
 rule_end()
+
+rule("rime.install_manifest")
+    after_uninstall(function (target)
+        local install = import("install.owned-files", {rootdir = path.join(os.projectdir(), "xmake")})
+        install.uninstall(target)
+    end)
+rule_end()

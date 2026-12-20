@@ -1,5 +1,5 @@
 -- Installation metadata for the static target. Never refer to the build cache.
-function install(target)
+function install(target, owned)
     local result = {
         archives = {},
         system = {},
@@ -47,7 +47,7 @@ function install(target)
         local destination = path.join(target:libdir(), "rime-deps")
         os.mkdir(destination)
         for _, file in ipairs(selected) do
-            os.cp(file, destination)
+            owned:copy(file, destination)
             table.insert(result.archives, path.filename(file))
         end
     else

@@ -4,10 +4,10 @@ set_xmakever("3.1.0")
 add_rules("mode.debug", "mode.release", "mode.releasedbg", "mode.minsizerel")
 
 includes("xmake/plugins/selection.lua", "xmake/options.lua", "xmake/install/layout.lua")
-add_rules("rime.install_layout")
+add_rules("rime.install_layout", "rime.install_manifest")
 
 includes("xmake/packages.lua", "xmake/plugins/build.lua", "xmake/components.lua", "xmake/sample.lua")
-includes("xmake/install/sdk.lua", "xmake/lint/format.lua")
+includes("xmake/install/sdk.lua", "xmake/lint/format.lua", "xmake/lint/tidy.lua")
 
 local merged_plugins, modular_plugins, selected_plugins, plugin_config_error, add_plugin_sources,
       external_plugins = rime_plugin_configuration()
@@ -283,12 +283,15 @@ if shared and modular_plugins then
             after_install(function (target)
                 local paths = import("install.paths", {rootdir = path.join(os.projectdir(), "xmake")})
                 local layout = paths.layout()
+                local files = import("install.owned-files", {rootdir = path.join(os.projectdir(), "xmake")})
+                local owned = files.open(target)
                 local plugindir = target:installdir(layout.plugindir)
                 os.mkdir(plugindir)
                 for _, file in ipairs(os.files(path.join(target:libdir(), "*" .. target:name() .. "*"))) do
-                    os.cp(file, plugindir)
+                    owned:copy(file, plugindir)
                     os.tryrm(file)
                 end
+                owned:save()
             end)
         target_end()
     end

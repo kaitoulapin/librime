@@ -1,38 +1,11 @@
 RIME_ROOT ?= $(CURDIR)
 
-RIME_SOURCE_PATH = plugins sample src test tools
-RIME_THIRD_PARTY_PATH = plugins/*/
-
-CLANG_TIDY_ROOT_RE = $(shell python3 -c \
-	'import re, sys; print(re.escape(sys.argv[1]))' \
-	"$(abspath $(RIME_ROOT))")
-
-THIRD_PARTY_RE = $(subst *,[^/]+,$(RIME_THIRD_PARTY_PATH))
-
-CLANG_TIDY_SOURCE_FILTER = ^$(CLANG_TIDY_ROOT_RE)/(?!$(THIRD_PARTY_RE)|deps/)
-
-CLANG_FORMAT_FIND = find -L $(RIME_SOURCE_PATH) \
-	\! -path '$(RIME_THIRD_PARTY_PATH)*' \
-	-a \( -name '*.cc' -o -name '*.cpp' -o -name '*.cxx' \
-	-o -name '*.h' -o -name '*.hpp' -o -false \)
-
-LINT_TIP = Please lint your code by 'make $(1)-apply'.
-
 LLVM_MAJOR_VERSION ?= $(shell cat "$(RIME_ROOT)/xmake/lint/llvm-major.txt")
 
 OS_NAME = $(shell uname)
 ifdef BOOST_ROOT
 CMAKE_BOOST_OPTIONS = -DBoost_NO_BOOST_CMAKE=TRUE \
 	-DBOOST_ROOT="$(BOOST_ROOT)"
-endif
-
-TIDY_BOOST_OPTIONS = -DBoost_NO_BOOST_CMAKE=TRUE
-ifdef BOOST_ROOT
-TIDY_BOOST_OPTIONS += -DBOOST_ROOT="$(BOOST_ROOT)"
-else
-ifneq ($(wildcard $(RIME_ROOT)/deps/boost),)
-TIDY_BOOST_OPTIONS += -DBOOST_ROOT="$(RIME_ROOT)/deps/boost"
-endif
 endif
 
 ifeq ($(OS_NAME),Darwin) # for macOS
@@ -86,23 +59,16 @@ clang-format-lint:
 	xmake lint
 
 clang-format-apply:
-	$(CLANG_FORMAT_FIND) -exec clang-format --verbose -i {} +
+	xmake lint --fix
 
 clang-tidy-check:
-	cmake . -B$(tidy-build) -DCMAKE_BUILD_TYPE=Debug \
-	-DBUILD_MERGED_PLUGINS=OFF -DENABLE_EXTERNAL_PLUGINS=ON -DBUILD_SAMPLE=ON \
-	$(TIDY_BOOST_OPTIONS)
-	clang-tidy --verify-config
-	clang-tidy --version
+	xmake tidy --prepare --database-dir="$(tidy-build)"
 
-clang-tidy-lint: clang-tidy-check
-	run-clang-tidy -p $(tidy-build) -quiet -warnings-as-errors='*' \
-	-source-filter='$(CLANG_TIDY_SOURCE_FILTER)' || \
-	{ echo "$(call LINT_TIP,clang-tidy)"; false; }
+clang-tidy-lint:
+	xmake tidy --database-dir="$(tidy-build)"
 
-clang-tidy-apply: clang-tidy-check
-	run-clang-tidy -p $(tidy-build) -fix -format \
-	-source-filter='$(CLANG_TIDY_SOURCE_FILTER)'
+clang-tidy-apply:
+	xmake tidy --fix --database-dir="$(tidy-build)"
 
 deps:
 	$(MAKE) -f deps.mk

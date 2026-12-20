@@ -33,7 +33,7 @@ function rpath(origin, from, to)
     return relative == "." and origin or origin .. "/" .. relative
 end
 
-function opencc(target)
+function opencc(target, owned)
     local opencc = target:pkg("opencc")
     if not opencc or not is_config("deps", "managed") then
         return
@@ -42,5 +42,7 @@ function opencc(target)
     assert(os.isfile(path.join(dictdir, "t2s.json")), "Managed OpenCC has no installed dictionaries")
     local dest = target:installdir(layout().openccdir)
     os.mkdir(dest)
-    os.cp(path.join(dictdir, "*"), dest)
+    for _, file in ipairs(os.match(path.join(dictdir, "*"), "a")) do
+        owned:copy(file, dest)
+    end
 end

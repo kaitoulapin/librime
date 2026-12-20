@@ -2,8 +2,9 @@ task("lint")
     set_category("plugin")
     set_menu {
         usage = "xmake lint [options]",
-        description = "Check first-party C++ formatting without editing sources",
+        description = "Check first-party C++ formatting (or apply it with --fix)",
         options = {
+            {nil, "fix", "k", nil, "Apply formatting; edits the checked files"},
             {nil, "list-files", "k", nil, "Print the files that would be checked"},
             {nil, "clang-format", "kv", nil, "Path to the clang-format executable"},
         },
@@ -50,19 +51,20 @@ task("lint")
                 raise("clang-format check failed (exit %d)", code)
             end
         end
-        local args = {"--verbose", "-Werror", "--dry-run"}
+        local flags = option.get("fix") and {"--verbose", "-i"} or {"--verbose", "-Werror", "--dry-run"}
+        local args = table.copy(flags)
         local length = 0
         for _, file in ipairs(files) do
             -- Keep batches below the Windows process command-line limit.
-            if length + #file + 3 > 12000 and #args > 3 then
+            if length + #file + 3 > 12000 and #args > #flags then
                 run_batch(args)
-                args = {"--verbose", "-Werror", "--dry-run"}
+                args = table.copy(flags)
                 length = 0
             end
             table.insert(args, file)
             length = length + #file + 3
         end
-        if #args > 3 then
+        if #args > #flags then
             run_batch(args)
         end
     end)
