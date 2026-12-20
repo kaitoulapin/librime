@@ -71,7 +71,7 @@ option("private_headers")
 option_end()
 
 option("plugins")
-    set_default("lua,octagram,predict")
+    set_default(rime_default_plugins())
     set_description("Comma-separated plugins for merged or modular builds (or none)")
 option_end()
 

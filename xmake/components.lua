@@ -94,7 +94,6 @@ function rime_define_split_libraries(add_plugin_sources)
             add_deps("rime", "rime-dict", "rime-gears")
             if merged then
                 for _, name in ipairs(selected) do
-                    add_values("rime.plugin_names", name)
                     add_plugin_sources(name, true)
                 end
             end

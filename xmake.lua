@@ -3,7 +3,7 @@ set_xmakever("3.1.0")
 
 add_rules("mode.debug", "mode.release", "mode.releasedbg", "mode.minsizerel")
 
-includes("xmake/options.lua", "xmake/install-layout.lua")
+includes("xmake/plugin-manifest.lua", "xmake/options.lua", "xmake/install-layout.lua")
 add_rules("rime.install_layout")
 
 includes("xmake/packages.lua", "xmake/plugins.lua", "xmake/components.lua", "xmake/sample.lua")
@@ -156,7 +156,6 @@ target("rime")
         for _, name in ipairs(selected_plugins) do
             table.insert(modules, "(" .. name .. ")")
             if not separate_libs then
-                add_values("rime.plugin_names", name)
                 add_plugin_sources(name, true)
             end
         end
@@ -513,7 +512,6 @@ if shared and modular_plugins then
                     target:add("rpathdirs", paths.rpath("$ORIGIN", layout.plugindir, layout.libdir))
                 end)
             end
-            add_values("rime.plugin_names", name)
             add_plugin_sources(name, false)
             after_install(function (target)
                 local paths = import("install-paths", {rootdir = path.join(os.projectdir(), "xmake")})
