@@ -7,7 +7,7 @@ compiler_source=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/smoke-macos-packag
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 cd "$scratch"
-tar -xjf "$archive"
+zstd -qdc "$archive" | tar -xf -
 sdk="$scratch/dist"
 
 # Check the actual ABI install name on this slice, not only the filenames.

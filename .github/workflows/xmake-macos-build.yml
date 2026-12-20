@@ -87,10 +87,12 @@ jobs:
           xmake build -j 4
           xmake install -o x86_64/dist -y
       - name: Merge and test the Universal package
+        shell: bash
         run: |
+          command -v zstd >/dev/null || brew install zstd
           python3 .github/scripts/merge-macos-universal.py arm64/dist x86_64/dist dist
-          archive="rime-${git_ref_name}-macOS-universal.tar.bz2"
-          tar -cjf "$archive" dist version-info.txt
+          archive="rime-${git_ref_name}-macOS-universal.tar.zst"
+          tar -cf - dist version-info.txt | zstd -q -10 -o "$archive"
           bash .github/scripts/smoke-macos-package.sh "$archive" arm64
           if /usr/bin/arch -x86_64 /usr/bin/true; then
             bash .github/scripts/smoke-macos-package.sh "$archive" x86_64
@@ -104,3 +106,4 @@ jobs:
           name: artifact-macOS-universal
           path: ${{ env.archive }}
           if-no-files-found: error
+          compression-level: 0
