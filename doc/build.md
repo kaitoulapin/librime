@@ -62,6 +62,8 @@ mode pass their directory explicitly when running tests, for example
 | `--threading=y\|n` | `y` | Deployer threading. |
 | `--timestamp=y\|n` | `y` | Timestamp in generated schema artifacts. |
 | `--data=y\|n` | `n` | Install `data/preset/*.yaml` when that optional data directory is present. |
+| `--separate_libs=y\|n` | `n` | Build separate Unix shared libraries for dictionary, gears, levers and optional plugins. |
+| `--sample=y\|n` | `n` | Build the example library, console and optional sample test. |
 | `--private_headers=y\|n` | `n` | Install private plugin headers as well. |
 | `--plugins=LIST` | `lua,octagram,predict` | Select plugins for either build mode, or use `none`. |
 | `--merged_plugins=y\|n` | `n` | Compile selected plugin sources under `plugins/` into `rime`; used for the Windows MSVC bundles. |
@@ -72,6 +74,38 @@ mode pass their directory explicitly when running tests, for example
 There is no environment-variable compatibility layer for the old CMake and
 batch options. In particular `BUILD_STATIC` (static dependencies) and
 `BUILD_SHARED_LIBS` (library kind) are separate choices here.
+
+### Split libraries and sample
+
+The default library is still a single `rime`. For a split shared-library
+build on Linux, macOS or BSD, use:
+
+```sh
+xmake f -c --separate_libs=y
+xmake
+```
+
+This produces `rime`, `rime-dict`, `rime-gears` and `rime-levers`, plus
+`rime-plugins` if a nonempty merged or modular plugin set is selected.
+Consumers of the split build should use `Rime::Rime` or `pkg-config rime`
+so the companion libraries that register the modules are linked too.
+The split layout is not supported on Windows; keep the single `rime.dll`
+for Weasel.
+
+The sample is independent of that setting:
+
+```sh
+xmake f -c --sample=y
+xmake build sample_console
+xmake run sample_console
+xmake test "sample_test/*"
+```
+
+This builds `rime-sample` and `sample_console`, and exposes `sample_test`
+when `--tests=y` (default). The console runs in its own build directory with
+the sample schema so it does not overwrite the other tools' default data.
+As in the CMake build, the sample is a shared-library-only option.
+
 
 ### Selecting plugins
 
@@ -151,9 +185,8 @@ be removed:
   general plugin SDK: arbitrary third-party plugins need a build integration.
   On Windows, use merged plugins; the runtime loader hasn't implemented DLL
   lookup and the private C++ interface is not fully exported.
-- Add separate `rime-dict`/`rime-gears`/`rime-levers` products and the sample
-  plugin, then switch CI, Docker and release packaging. They still use the
-  legacy build on this branch.
+- Switch Docker and release packaging to Xmake. They still use the legacy
+  build on this branch.
 - Export transitive static-link requirements through the installed CMake
   package metadata. `rime.pc` now records dependency flags in `Libs.private`
   for `pkg-config --static`, but the legacy CMake lookup module does not yet

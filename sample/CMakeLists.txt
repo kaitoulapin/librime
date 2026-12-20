@@ -12,6 +12,11 @@ if(BUILD_SAMPLE)
   # to build the sample plugin, console app and tests, set BUILD_SAMPLE=ON
   message(STATUS "${sample_library} provides modules: ${sample_modules}")
   add_library(${sample_library} ${sample_src})
+  if(BUILD_SHARED_LIBS)
+    target_compile_definitions(${sample_library}
+      PRIVATE RIME_IMPORTS RIME_SAMPLE_EXPORTS
+      INTERFACE RIME_SAMPLE_IMPORTS)
+  endif()
   target_link_libraries(${sample_library} PUBLIC ${sample_deps} PRIVATE rime-build-options)
   set_target_properties(${sample_library}
     PROPERTIES

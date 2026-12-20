@@ -9,6 +9,7 @@
 #include <rime/registry.h>
 #include <rime_api.h>
 
+#include "sample_module.h"
 #include "trivial_translator.h"
 
 using namespace rime;

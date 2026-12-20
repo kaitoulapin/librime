@@ -5,7 +5,7 @@ add_rules("mode.debug", "mode.release", "mode.releasedbg", "mode.minsizerel")
 
 includes("xmake/options.lua")
 
-includes("xmake/packages.lua", "xmake/plugins.lua")
+includes("xmake/packages.lua", "xmake/plugins.lua", "xmake/components.lua", "xmake/sample.lua")
 
 local merged_plugins, modular_plugins, selected_plugins, plugin_config_error, add_plugin_sources =
     rime_plugin_configuration()
@@ -77,7 +77,9 @@ rule("rime.policy")
             target:add("cxflags", "-mmacosx-version-min=" .. min_version)
             target:add("shflags", "-mmacosx-version-min=" .. min_version)
             target:add("ldflags", "-mmacosx-version-min=" .. min_version)
-            local rpath = target:name():match("^rime%-") and "@loader_path/.." or "@loader_path/../lib"
+            local component = target:rule("rime.component_library")
+            local rpath = component and "@loader_path" or
+                (target:name():match("^rime%-") and "@loader_path/.." or "@loader_path/../lib")
             target:add("rpathdirs", rpath)
         end
             end)
@@ -100,6 +102,15 @@ add_configfiles("xmake/build_config.h.in", {
 })
 
 local shared = is_config("library", "shared")
+local separate_libs = has_config("separate_libs")
+local components = rime_split_libraries()
+if separate_libs and not shared then
+    plugin_config_error = "--separate_libs requires --library=shared"
+elseif separate_libs and not is_plat("linux", "macosx", "bsd") then
+    plugin_config_error = "--separate_libs requires a Unix shared-library build"
+elseif has_config("sample") and not shared then
+    plugin_config_error = "--sample requires --library=shared"
+end
 
 target("rime")
     add_rules("rime.plugin_sources")
@@ -107,6 +118,9 @@ target("rime")
         add_values("rime.plugin_config_error", plugin_config_error)
     end
     set_kind(shared and "shared" or "static")
+    if separate_libs and is_plat("linux", "bsd") then
+        add_rules("rime.component_library")
+    end
     if shared and is_plat("macosx") then
         on_load(function (target)
             -- Load callbacks can read files and run before linker.soname config.
@@ -126,15 +140,19 @@ target("rime")
     if merged_plugins and #selected_plugins > 0 then
         local modules = {}
         for _, name in ipairs(selected_plugins) do
-            add_values("rime.plugin_names", name)
             table.insert(modules, "(" .. name .. ")")
-            add_plugin_sources(name, true)
+            if not separate_libs then
+                add_values("rime.plugin_names", name)
+                add_plugin_sources(name, true)
+            end
         end
         add_defines("RIME_EXTRA_MODULES=" .. table.concat(modules))
-    elseif shared and modular_plugins and #selected_plugins > 0 and is_plat("macosx") then
+    elseif shared and modular_plugins and #selected_plugins > 0 and (separate_libs or is_plat("macosx")) then
         -- Register the loader itself; each plugin is loaded from lib/rime-plugins.
         add_defines("RIME_EXTRA_MODULES=(plugins)")
-        add_files("plugins/plugins_module.cc")
+        if not separate_libs then
+            add_files("plugins/plugins_module.cc")
+        end
     else
         add_defines("RIME_EXTRA_MODULES=")
     end
@@ -142,16 +160,20 @@ target("rime")
         "src/rime_api.cc",
         "src/rime_api_stdbool.cc",
         "src/rime/*.cc",
-        "src/rime/algo/*.cc",
-        "src/rime/config/*.cc",
-        "src/rime/dict/*.cc",
-        "src/rime/gear/*.cc",
-        "src/rime/lever/*.cc")
+        "src/rime/config/*.cc")
+    if not separate_libs then
+        add_files("src/rime/algo/*.cc", "src/rime/dict/*.cc",
+                  "src/rime/gear/*.cc", "src/rime/lever/*.cc")
+    end
     if is_config("deps", "managed") then
         -- Tools include librime's private headers, which expose these packages.
         -- Their usage requirements must therefore propagate through add_deps.
-        add_packages("boost", "leveldb", "yaml-cpp", "marisa", "opencc", "utfcpp",
-            {public = true})
+        if separate_libs then
+            add_packages("boost", "yaml-cpp", "utfcpp", {public = true})
+        else
+            add_packages("boost", "leveldb", "yaml-cpp", "marisa", "opencc", "utfcpp",
+                {public = true})
+        end
     end
     if not has_config("logging") then
         add_defines("RIME_NO_LOGGING")
@@ -196,8 +218,10 @@ target("rime")
             if prefix and prefix ~= "" then
                 target:add("includedirs", path.join(prefix, "include"), {public = true})
                 target:add("linkdirs", path.join(prefix, "lib"), {public = true})
-                target:add("links", "leveldb", "marisa", "opencc", "yaml-cpp", {public = true})
                 target:add("defines", "Opencc_BUILT_AS_STATIC", "YAML_CPP_STATIC_DEFINE", {public = true})
+            end
+            if has_config("separate_libs") then
+                target:add("links", "yaml-cpp", {public = true})
             else
                 target:add("links", "leveldb", "marisa", "opencc", "yaml-cpp", {public = true})
             end
@@ -242,7 +266,7 @@ target("rime")
                 end
             end
         end
-        if target:is_plat("macosx") and is_config("deps", "managed") then
+        if target:is_plat("macosx") and is_config("deps", "managed") and not has_config("separate_libs") then
             -- Ship the dictionaries from the same OpenCC package we linked.
             local dictdir = path.join(target:pkg("opencc"):installdir(), "share", "opencc")
             assert(os.isfile(path.join(dictdir, "t2s.json")),
@@ -262,6 +286,17 @@ target("rime")
             table.insert(cmake, "  add_library(Rime::Rime SHARED IMPORTED)")
             table.insert(cmake, "  set_target_properties(Rime::Rime PROPERTIES")
             table.insert(cmake, "    IMPORTED_LOCATION \"${_rime_prefix}/lib/" .. library .. "\"")
+            if #components > 0 then
+                local links = {}
+                local suffix = is_plat("macosx") and ".dylib" or ".so"
+                for _, name in ipairs(components) do
+                    table.insert(links, "${_rime_prefix}/lib/lib" .. name .. suffix)
+                end
+                table.insert(cmake, "    INTERFACE_LINK_LIBRARIES \"" .. table.concat(links, ";") .. "\"")
+                if not is_plat("macosx") then
+                    table.insert(cmake, "    INTERFACE_LINK_OPTIONS \"LINKER:--no-as-needed\"")
+                end
+            end
             if is_plat("windows") then
                 table.insert(cmake, "    IMPORTED_IMPLIB \"${_rime_prefix}/lib/rime.lib\"")
             elseif is_plat("mingw") then
@@ -274,7 +309,7 @@ target("rime")
             table.insert(cmake, "    IMPORTED_LOCATION \"${_rime_prefix}/lib/" .. archive .. "\"")
             table.insert(cmake, "    INTERFACE_LINK_DIRECTORIES \"${_rime_prefix}/lib\"")
             local priority = {"leveldb", "snappy", "marisa", "opencc", "darts", "yaml-cpp"}
-            local links = target:get("links") or {}
+            local links = table.wrap(target:get("links"))
             local ordered, seen = {}, {}
             for _, name in ipairs(priority) do
                 if table.contains(links, name) then
@@ -294,7 +329,7 @@ target("rime")
                 table.insert(cmake_entries, string.format(
                     "$<$<BOOL:${_rime_dep_%s}>:${_rime_dep_%s}>", var, var))
             end
-            for _, name in ipairs(target:get("syslinks") or {}) do
+            for _, name in ipairs(table.wrap(target:get("syslinks"))) do
                 table.insert(cmake_entries, name)
             end
             table.insert(cmake, "    INTERFACE_LINK_LIBRARIES \""
@@ -353,7 +388,7 @@ Name: Rime
 Description: Rime Input Method Engine
 Version: %s
 Cflags: -I${includedir}
-Libs: -L${libdir} -lrime
+Libs: -L${libdir} %s
 Libs.private: %s
 ]]
         if not is_plat("windows") then
@@ -366,7 +401,7 @@ Libs.private: %s
                 end
             end
             -- Static archives must follow their dependents on link command lines.
-            local links = target:get("links") or {}
+            local links = table.wrap(target:get("links"))
             for _, name in ipairs({"leveldb", "snappy", "marisa", "opencc", "darts", "yaml-cpp"}) do
                 if table.contains(links, name) then
                     add_library(name)
@@ -377,14 +412,21 @@ Libs.private: %s
                     add_library(name)
                 end
             end
-            for _, name in ipairs(target:get("syslinks") or {}) do
+            for _, name in ipairs(table.wrap(target:get("syslinks"))) do
                 add_library(name)
+            end
+            local runtime_flags = "-lrime"
+            if #components > 0 then
+                runtime_flags = runtime_flags .. " -l" .. table.concat(components, " -l")
+                if not is_plat("macosx") then
+                    runtime_flags = "-Wl,--push-state,--no-as-needed " .. runtime_flags .. " -Wl,--pop-state"
+                end
             end
             os.mkdir(path.join(installdir, "lib/pkgconfig"))
             io.writefile(path.join(installdir, "lib/pkgconfig/rime.pc"),
                 string.format(pc, get_config("rime_data_dir"),
                     get_config("rime_plugins_dir"), version,
-                    table.concat(private_flags, " ")))
+                    runtime_flags, table.concat(private_flags, " ")))
         end
         if has_config("data") then
             local datadir = path.join(installdir, "share", get_config("rime_data_dir"))
@@ -417,12 +459,22 @@ Libs.private: %s
     end)
 target_end()
 
+if separate_libs then
+    rime_define_split_libraries(add_plugin_sources)
+end
+
 if shared and modular_plugins then
     for _, name in ipairs(selected_plugins) do
         target("rime-" .. name)
             set_kind("shared")
             add_rules("rime.policy", "rime.plugin_sources")
             add_deps("rime")
+            if separate_libs then
+                add_deps("rime-dict", "rime-gears")
+                if is_plat("linux", "bsd") then
+                    add_rpathdirs("$ORIGIN/..")
+                end
+            end
             add_values("rime.plugin_names", name)
             add_plugin_sources(name, false)
             after_install(function (target)
@@ -460,7 +512,7 @@ if shared and has_config("tools") then
             set_kind("binary")
             add_rules("rime.policy")
             set_targetdir("$(builddir)/bin")
-            add_deps("rime")
+            rime_add_runtime_deps()
             for _, file in ipairs(tool.files) do
                 add_files(file)
             end
@@ -503,7 +555,7 @@ if shared and has_config("tests") then
         set_kind("binary")
         add_rules("rime.policy")
         set_targetdir("$(builddir)/test")
-        add_deps("rime")
+        rime_add_runtime_deps()
         add_files("test/*.cc")
         add_defines("RIME_IMPORTS")
         if is_config("deps", "managed") then
@@ -550,3 +602,5 @@ if shared and has_config("tests") then
         add_tests("rime", {rundir = "$(builddir)/test"})
     target_end()
 end
+
+rime_define_sample()

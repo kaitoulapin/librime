@@ -9,6 +9,8 @@
 
 #include <rime_api.h>
 
+#include "../src/sample_module.h"
+
 void print_status(RimeStatus* status) {
   printf("schema: %s / %s\n", status->schema_id, status->schema_name);
   printf("status: ");
@@ -99,7 +101,7 @@ bool execute_special_command(const char* line, RimeSessionId session_id) {
     if (rime->get_schema_list(&list)) {
       printf("schema list:\n");
       for (size_t i = 0; i < list.size; ++i) {
-        printf("%lu. %s [%s]\n", (i + 1), list.list[i].name,
+        printf("%zu. %s [%s]\n", (i + 1), list.list[i].name,
                list.list[i].schema_id);
       }
       rime->free_schema_list(&list);
@@ -124,12 +126,14 @@ void on_message(void* /*context_object*/,
                 RimeSessionId session_id,
                 const char* message_type,
                 const char* message_value) {
-  printf("message: [%lu] [%s] %s\n", session_id, message_type, message_value);
+  printf("message: [%zu] [%s] %s\n", static_cast<size_t>(session_id),
+         message_type, message_value);
 }
 
 static RIME_MODULE_LIST(sample_modules, "default", "sample");
 
 int main(int /*argc*/, char* /*argv*/[]) {
+  rime_require_module_sample();
   RimeApi* rime = rime_get_api();
 
   RIME_STRUCT(RimeTraits, traits);

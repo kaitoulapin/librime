@@ -1,4 +1,4 @@
-﻿// encoding: utf-8
+// encoding: utf-8
 //
 // Copyright RIME Developers
 // Distributed under the BSD License
@@ -43,7 +43,9 @@ an<Translation> TrivialTranslator::Query(const string& input,
   }
   auto candidate = New<SimpleCandidate>("trivial", segment.start, segment.end,
                                         output, ":-)");
-  return New<UniqueTranslation>(candidate);
+  auto translation = New<FifoTranslation>();
+  translation->Append(candidate);
+  return translation;
 }
 
 string TrivialTranslator::Translate(const string& input) {

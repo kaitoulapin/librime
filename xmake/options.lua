@@ -20,6 +20,16 @@ option("opencc_dict_dir")
     set_description("Directory containing OpenCC dictionary data used by tests")
 option_end()
 
+option("separate_libs")
+    set_default(false)
+    set_description("Build the dictionary, gears and levers as separate shared libraries")
+option_end()
+
+option("sample")
+    set_default(false)
+    set_description("Build the sample plugin, console and (with tests enabled) sample test")
+option_end()
+
 option("tests")
     set_default(true)
     set_description("Build the GoogleTest suite")
