@@ -17,7 +17,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS-Intel, runs-on: macos-26-intel, create-distributable: false, arch: x86_64 }
           - { name: macOS-ARM64, runs-on: macos-26, create-distributable: true, arch: arm64 }
     steps:
       - name: Checkout last commit

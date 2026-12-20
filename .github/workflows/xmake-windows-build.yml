@@ -56,7 +56,6 @@ jobs:
         shell: pwsh
         run: echo "git_ref_name=$(git describe --always)" >> $env:GITHUB_ENV
       - name: Prepare pinned plugin sources
-        if: matrix.compiler == 'msvc'
         shell: pwsh
         run: |
           if (-not $env:RIME_PLUGINS) { exit 0 }
@@ -111,7 +110,9 @@ jobs:
         shell: pwsh
         run: |
           $env:PATH = "C:\LLVM22\bin;$env:PATH"
-          xmake f -m release -y --arch=${{ matrix.arch }} --toolchain=clang-cl --cc="C:\LLVM22\bin\clang-cl.exe" --cxx="C:\LLVM22\bin\clang-cl.exe"
+          $configArgs = @('-m', 'release', '-y', '--arch=${{ matrix.arch }}', '--toolchain=clang-cl', '--cc=C:\LLVM22\bin\clang-cl.exe', '--cxx=C:\LLVM22\bin\clang-cl.exe')
+          if ($env:RIME_PLUGINS) { $configArgs += '--merged_plugins=y' }
+          xmake f @configArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           xmake build -j 4
       - name: Run tests
@@ -138,6 +139,8 @@ jobs:
     name: Windows-MinGW-UCRT64
     runs-on: windows-latest
     timeout-minutes: 180
+    env:
+      RIME_PLUGINS: ${{ inputs.rime_plugins }}
     defaults:
       run:
         shell: msys2 {0}
@@ -166,25 +169,57 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ inputs.repository }}
+      - name: Prepare pinned plugin sources
+        run: |
+          if [ -n "${RIME_PLUGINS:-}" ]; then
+            bash ./action-install-plugins-macos.sh
+            for entry in \
+              "plugins/lua e4f42df4b6fe12c448926cf6d0a46fe594d92d9f" \
+              "plugins/octagram 57d18b9f58e5284bd891d559f6bdd16cf60341e9" \
+              "plugins/predict 920bd41ebf6f9bf6855d14fbe80212e54e749791"; do
+              set -- $entry
+              git -C "$1" fetch --depth 1 origin "$2"
+              git -C "$1" checkout --detach "$2"
+            done
+            git -C plugins/lua/thirdparty fetch --depth 1 origin 9e5bb71db1544913f8005dadc3df8439c00d08b7
+            git -C plugins/lua/thirdparty checkout --detach 9e5bb71db1544913f8005dadc3df8439c00d08b7
+            {
+              echo "RIME_PLUGINS=${RIME_PLUGINS}"
+              echo "librime $(git describe --always)"
+              for entry in \
+                "hchunhui/librime-lua plugins/lua" \
+                "lotem/librime-octagram plugins/octagram" \
+                "rime/librime-predict plugins/predict"; do
+                set -- $entry
+                echo "$1"
+                git -C "$2" describe --always
+              done
+            } > version-info.txt
+          fi
       - name: Configure build metadata
         run: echo "git_ref_name=$(git describe --always)" >> "$GITHUB_ENV"
       - name: Build and test with system dependencies
         run: |
+          plugin_flags=
+          if [ -n "${RIME_PLUGINS:-}" ]; then plugin_flags=--merged_plugins=y; fi
           xmake f -p mingw -m release --deps=system --toolchain=mingw \
             --mingw="$(cygpath -m "$MINGW_PREFIX")" \
             --cross=x86_64-w64-mingw32- \
             --bin="$(cygpath -m "$MINGW_PREFIX")/bin" \
             --includedirs="$(cygpath -m "$MINGW_PREFIX")/include/utf8cpp" \
-            --opencc_dict_dir="$(cygpath -m "$MINGW_PREFIX")/share/opencc" -y
+            --opencc_dict_dir="$(cygpath -m "$MINGW_PREFIX")/share/opencc" \
+            $plugin_flags -y
           xmake build -j 4
           xmake install -o dist -y
           xmake test -v
       - name: Create distributable
         run: |
-          {
-            echo "RIME_PLUGINS="
-            echo "librime $(git describe --always)"
-          } > version-info.txt
+          if [ ! -f version-info.txt ]; then
+            {
+              echo "RIME_PLUGINS="
+              echo "librime $(git describe --always)"
+            } > version-info.txt
+          fi
           tar -cjvf "rime-${git_ref_name}-Windows-MinGW-UCRT64.tar.bz2" dist version-info.txt
       - name: Upload artifact
         uses: actions/upload-artifact@v7
