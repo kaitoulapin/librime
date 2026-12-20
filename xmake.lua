@@ -596,6 +596,10 @@ if shared and has_config("tests") then
         rime_add_runtime_deps()
         add_files("test/*.cc")
         add_defines("RIME_IMPORTS")
+        if is_plat("bsd") then
+            -- The tests create threads directly; librime's private link is not enough.
+            add_syslinks("pthread")
+        end
         if is_config("deps", "managed") then
             add_packages("gtest", "opencc")
         else
