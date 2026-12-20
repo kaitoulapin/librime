@@ -87,6 +87,14 @@ target("rime")
     if has_config("merged_plugins") then
         add_defines("RIME_EXTRA_MODULES=(lua)(octagram)(predict)")
         add_defines("LUA_COMPAT_5_3")
+        local plugin_opts = {}
+        local lua_c_opts = {defines = "LUA_BUILD_AS_DLL"}
+        if not is_plat("windows") then
+            -- Third-party plugin sources keep their warnings, but are not
+            -- held to librime's first-party -Werror policy.
+            plugin_opts.cxflags = "-Wno-error"
+            lua_c_opts.cflags = "-Wno-format-nonliteral"
+        end
         add_includedirs(
             "plugins/lua/thirdparty/lua5.4",
             "plugins/lua/src",
@@ -96,11 +104,11 @@ target("rime")
         add_files(
             "plugins/lua/src/*.cc",
             "plugins/lua/src/lib/*.cc",
-            "plugins/lua/src/lib/*.c",
             "plugins/octagram/src/*.cc",
-            "plugins/predict/src/*.cc")
+            "plugins/predict/src/*.cc", plugin_opts)
+        add_files("plugins/lua/src/lib/*.c", plugin_opts)
         add_files("plugins/lua/thirdparty/lua5.4/*.c",
-            {defines = "LUA_BUILD_AS_DLL"})
+            lua_c_opts)
     else
         add_defines("RIME_EXTRA_MODULES=")
     end
