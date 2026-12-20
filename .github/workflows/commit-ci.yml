@@ -39,8 +39,14 @@ jobs:
       - name: Install clang-format
         run: ./action-install-clang-tools.sh
 
+      - name: Set up Xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: '3.1.3'
+          package-cache: false
+
       - name: Format Check
-        run: make clang-format-lint
+        run: xmake lint
 
   linux:
     needs: lint

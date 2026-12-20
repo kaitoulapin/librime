@@ -23,6 +23,16 @@ Targets can also be built individually, for example `xmake build rime` or
 `xmake build rime_api_console`. A debug build starts with
 `xmake f -m debug`.
 
+## Formatting check
+
+Run `xmake lint` with clang-format on PATH; CI uses the LLVM major pinned in
+[`xmake/lint/llvm-major.txt`](../xmake/lint/llvm-major.txt). This checks only
+first-party C++ sources and headers and never edits them. Use
+`xmake lint --list-files` to inspect the scope, or
+`xmake lint --clang-format=/path/to/clang-format` to select an executable.
+This check does not configure or build librime. The separate clang-tidy
+commands still use the CMake-generated compilation database.
+
 ## Dependencies
 
 `--deps=managed` is the default. Versions are fixed in

@@ -18,7 +18,7 @@ CLANG_FORMAT_FIND = find -L $(RIME_SOURCE_PATH) \
 
 LINT_TIP = Please lint your code by 'make $(1)-apply'.
 
-LLVM_MAJOR_VERSION ?= 23
+LLVM_MAJOR_VERSION ?= $(shell cat "$(RIME_ROOT)/xmake/lint/llvm-major.txt")
 
 OS_NAME = $(shell uname)
 ifdef BOOST_ROOT
@@ -83,9 +83,7 @@ llvm-major-version:
 	@echo $(LLVM_MAJOR_VERSION)
 
 clang-format-lint:
-	clang-format --version
-	$(CLANG_FORMAT_FIND) -exec clang-format --verbose -Werror --dry-run {} + || \
-	{ echo "$(call LINT_TIP,clang-format)"; false; }
+	xmake lint
 
 clang-format-apply:
 	$(CLANG_FORMAT_FIND) -exec clang-format --verbose -i {} +

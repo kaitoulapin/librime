@@ -7,7 +7,7 @@ includes("xmake/plugins/selection.lua", "xmake/options.lua", "xmake/install/layo
 add_rules("rime.install_layout")
 
 includes("xmake/packages.lua", "xmake/plugins/build.lua", "xmake/components.lua", "xmake/sample.lua")
-includes("xmake/install/sdk.lua")
+includes("xmake/install/sdk.lua", "xmake/lint/format.lua")
 
 local merged_plugins, modular_plugins, selected_plugins, plugin_config_error, add_plugin_sources,
       external_plugins = rime_plugin_configuration()

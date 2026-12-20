@@ -1,7 +1,12 @@
 #!/bin/bash
 set -e
 
-llvm_major="$(make -s llvm-major-version)"
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+llvm_major="${LLVM_MAJOR_VERSION:-$(cat "$script_dir/xmake/lint/llvm-major.txt")}"
+if [[ ! "$llvm_major" =~ ^[0-9]+$ ]]; then
+  echo "Invalid LLVM major version: $llvm_major" >&2
+  exit 1
+fi
 
 packages=("clang-format-${llvm_major}")
 tools=(clang-format)
