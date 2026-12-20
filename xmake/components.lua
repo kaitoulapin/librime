@@ -14,7 +14,7 @@ end
 function rime_add_runtime_deps()
     add_deps("rime")
     local libraries = rime_split_libraries()
-    if is_config("library", "shared") and (is_plat("linux") or (#libraries > 0 and is_plat("bsd"))) then
+    if is_config("library", "shared") and is_plat("linux", "bsd") then
         -- Alongside the build-tree rpath, keep installed tools relocatable.
         add_rpathdirs("$ORIGIN/../lib")
     end
@@ -113,4 +113,18 @@ function rime_define_split_libraries(add_plugin_sources)
             end
         target_end()
     end
+
+    -- pkg-config consumers must keep the constructor-only shared modules,
+    -- including when CMake separates link options from libraries.
+    target("rime-split-link")
+        set_kind("static")
+        set_languages("cxx17")
+        add_files("xmake/split-link.cc")
+        add_cxflags("-fPIC")
+        if external then
+            add_defines("RIME_SPLIT_PLUGIN=plugins")
+        elseif merged and #selected > 0 then
+            add_defines("RIME_SPLIT_PLUGIN=" .. selected[1])
+        end
+    target_end()
 end

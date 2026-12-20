@@ -118,7 +118,7 @@ target("rime")
         add_values("rime.plugin_config_error", plugin_config_error)
     end
     set_kind(shared and "shared" or "static")
-    if (shared and is_plat("linux")) or (separate_libs and is_plat("bsd")) then
+    if shared and is_plat("linux", "bsd") then
         -- Set the ELF SONAME before Xmake computes the versioned links.
         add_rules("rime.component_library")
     end
@@ -291,15 +291,14 @@ target("rime")
             table.insert(cmake, "  set_target_properties(Rime::Rime PROPERTIES")
             table.insert(cmake, "    IMPORTED_LOCATION \"${_rime_prefix}/lib/" .. library .. "\"")
             if #components > 0 then
-                local links = {}
+                local links = {"${_rime_prefix}/lib/librime-split-link.a"}
                 local suffix = is_plat("macosx") and ".dylib" or ".so"
                 for _, name in ipairs(components) do
                     table.insert(links, "${_rime_prefix}/lib/lib" .. name .. suffix)
                 end
                 table.insert(cmake, "    INTERFACE_LINK_LIBRARIES \"" .. table.concat(links, ";") .. "\"")
-                if not is_plat("macosx") then
-                    table.insert(cmake, "    INTERFACE_LINK_OPTIONS \"LINKER:--no-as-needed\"")
-                end
+                local anchor = is_plat("macosx") and "_rime_split_link_anchor" or "rime_split_link_anchor"
+                table.insert(cmake, "    INTERFACE_LINK_OPTIONS \"LINKER:-u," .. anchor .. "\"")
             end
             if is_plat("windows") then
                 table.insert(cmake, "    IMPORTED_IMPLIB \"${_rime_prefix}/lib/rime.lib\"")
@@ -314,6 +313,8 @@ target("rime")
             if target:is_plat("windows") and #static_sdk.archives > 0 then
                 -- Some MSVC dependencies also carry default-library directives.
                 table.insert(cmake, "    INTERFACE_LINK_DIRECTORIES \"${_rime_prefix}/lib/rime-deps\"")
+            elseif static_sdk.system_dir then
+                table.insert(cmake, "    INTERFACE_LINK_DIRECTORIES \"" .. static_sdk.system_dir .. "\"")
             end
             local cmake_entries = {}
             for _, file in ipairs(static_sdk.archives) do
@@ -351,7 +352,7 @@ target("rime")
         io.writefile(path.join(cmake_dir, "RimeConfig.cmake"), config_text)
         io.writefile(path.join(cmake_dir, "rime-config.cmake"), config_text)
         local version = (io.readfile(path.join(projectdir, "VERSION")):gsub("%s+", ""))
-        io.writefile(path.join(cmake_dir, "RimeConfigVersion.cmake"), string.format([[
+        local version_text = string.format([[
 set(PACKAGE_VERSION "%s")
 if(PACKAGE_VERSION VERSION_LESS PACKAGE_FIND_VERSION)
   set(PACKAGE_VERSION_COMPATIBLE FALSE)
@@ -361,7 +362,9 @@ else()
     set(PACKAGE_VERSION_EXACT TRUE)
   endif()
 endif()
-]], version))
+]], version)
+        io.writefile(path.join(cmake_dir, "RimeConfigVersion.cmake"), version_text)
+        io.writefile(path.join(cmake_dir, "rime-config-version.cmake"), version_text)
         local pc = [[
 prefix=${pcfiledir}/../..
 exec_prefix=${prefix}
@@ -373,8 +376,8 @@ pluginsdir=${prefix}/lib/%s
 Name: Rime
 Description: Rime Input Method Engine
 Version: %s
-Cflags: -I${includedir}
-Libs: -L${libdir} %s
+Cflags: -I"${includedir}"
+Libs: -L"${libdir}" %s
 Libs.private: %s
 ]]
         if not is_plat("windows") then
@@ -405,9 +408,16 @@ Libs.private: %s
             if static_sdk then
                 -- Only a static librime is installed here: these libraries
                 -- are required even for regular pkg-config --libs consumers.
-                local flags = {'"${libdir}/librime.a"'}
+                local flags = {"-lrime"}
+                if #static_sdk.archives > 0 then
+                    table.insert(flags, 1, '-L"${libdir}/rime-deps"')
+                elseif static_sdk.system_dir then
+                    table.insert(flags, 1, '-L"' .. static_sdk.system_dir .. '"')
+                end
                 for _, file in ipairs(static_sdk.archives) do
-                    table.insert(flags, '"${libdir}/rime-deps/' .. file .. '"')
+                    local name = file:match("^lib(.+)%.a$")
+                    assert(name, "rime: nonstandard static dependency archive: " .. file)
+                    table.insert(flags, "-l" .. name)
                 end
                 for _, name in ipairs(static_sdk.system) do
                     table.insert(flags, "-l" .. name)
@@ -418,10 +428,9 @@ Libs.private: %s
                 runtime_flags = table.concat(flags, " ")
                 private_flags = {}
             elseif #components > 0 then
-                runtime_flags = runtime_flags .. " -l" .. table.concat(components, " -l")
-                if not is_plat("macosx") then
-                    runtime_flags = "-Wl,--push-state,--no-as-needed " .. runtime_flags .. " -Wl,--pop-state"
-                end
+                local anchor = is_plat("macosx") and "_rime_split_link_anchor" or "rime_split_link_anchor"
+                runtime_flags = "-Wl,-u," .. anchor .. " -lrime-split-link " ..
+                    runtime_flags .. " -l" .. table.concat(components, " -l")
             end
             os.mkdir(path.join(installdir, "lib/pkgconfig"))
             io.writefile(path.join(installdir, "lib/pkgconfig/rime.pc"),

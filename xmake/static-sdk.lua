@@ -51,7 +51,11 @@ function install(target, installdir)
             table.insert(result.archives, path.filename(file))
         end
     else
-        -- System mode continues to use the external libraries chosen by the user.
+        -- Unlike the SDK, an explicitly selected external prefix is not relocated.
+        local prefix = get_config("dep_prefix")
+        if prefix and prefix ~= "" then
+            result.system_dir = path.unix(path.absolute(path.join(prefix, "lib"), os.projectdir()))
+        end
         local links = table.wrap(target:get("links"))
         for _, name in ipairs({"leveldb", "opencc", "marisa", "yaml-cpp"}) do
             if table.contains(links, name) then
