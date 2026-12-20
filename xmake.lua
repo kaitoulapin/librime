@@ -107,8 +107,8 @@ target("rime")
         if not is_plat("windows") then
             -- Third-party plugin sources keep their warnings, but are not
             -- held to librime's first-party -Werror policy.
-            plugin_opts.cxflags = "-Wno-error"
-            lua_c_opts.cflags = "-Wno-format-nonliteral"
+            plugin_opts.cxflags = "-Wno-error=return-type -Wno-error=implicit-fallthrough -Wno-error=format=2 -Wno-error=delete-non-virtual-dtor"
+            lua_c_opts.cflags = "-Wno-format-nonliteral -Wno-implicit-fallthrough"
         end
         add_includedirs(
             "plugins/lua/thirdparty/lua5.4",
@@ -404,8 +404,8 @@ if shared and has_config("modular_plugins") then
         lua_c_opts.defines = "LUA_BUILD_AS_DLL"
     end
     if not is_plat("windows") then
-        plugin_opts.cxflags = "-Wno-error"
-        lua_c_opts.cflags = "-Wno-format-nonliteral"
+        plugin_opts.cxflags = "-Wno-error=return-type -Wno-error=implicit-fallthrough -Wno-error=format=2 -Wno-error=delete-non-virtual-dtor"
+        lua_c_opts.cflags = "-Wno-format-nonliteral -Wno-implicit-fallthrough"
     end
 
     target("rime-lua")
