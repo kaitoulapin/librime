@@ -1,4 +1,4 @@
-includes("python-host-package.lua", "opencc-package.lua")
+includes("packages/python-host.lua", "packages/opencc.lua")
 
 if is_config("deps", "managed") then
     -- Keep these versions aligned with the revisions documented in doc/build.md.
