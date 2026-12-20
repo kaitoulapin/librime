@@ -121,27 +121,20 @@ jobs:
           xmake install -o dist -y
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          # Match CMake: test the installed DLL and ship it only under lib.
-          $dll = 'dist/lib/rime.dll'
+          # The single runtime DLL belongs beside the installed executables.
+          $dll = 'dist/bin/rime.dll'
           Copy-Item -LiteralPath $dll -Destination 'build/test/rime.dll' -Force
           xmake test -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          $duplicate = 'dist/bin/rime.dll'
-          if (Test-Path -LiteralPath $duplicate) {
-            if ((Get-FileHash -LiteralPath $dll).Hash -ne (Get-FileHash -LiteralPath $duplicate).Hash) {
-              throw 'The installed rime.dll copies differ'
-            }
-            Remove-Item -LiteralPath $duplicate
+          if (Test-Path -LiteralPath 'dist/lib/rime.dll') {
+            throw 'The installed SDK has a duplicate runtime DLL'
           }
-
-          # Tools still link to rime.dll. Verify the single-copy SDK without
-          # picking up a DLL from the build tree or an existing installation.
-          $libDir = (Resolve-Path -LiteralPath 'dist/lib').Path
+          # The installed tools must work without injecting an SDK path.
           $oldPath = $env:PATH
           Push-Location -LiteralPath 'dist/bin'
           try {
-            $env:PATH = "$libDir;${env:SystemRoot}\System32;${env:SystemRoot}"
+            $env:PATH = "${env:SystemRoot}\System32;${env:SystemRoot}"
             $usage = & ./rime_deployer.exe
             if ($LASTEXITCODE -ne 0 -or ($usage -join "`n") -notmatch '(?m)^Usage:') {
               throw 'Could not start rime_deployer with the release DLL'

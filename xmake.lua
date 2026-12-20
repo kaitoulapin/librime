@@ -253,16 +253,19 @@ target("rime")
                 os.cp(file, includedir)
             end
         end
-        os.tryrm(path.join(installdir, "include/include"))
-        if is_plat("windows") and target:kind() == "shared" then
+        if is_plat("windows", "mingw") and target:kind() == "shared" then
             local libdir = path.join(installdir, "lib")
-            os.mkdir(libdir)
-            for _, name in ipairs({"rime.dll", "rime.pdb"}) do
-                local installed = path.join(installdir, "bin", name)
-                if os.isfile(installed) then
-                    os.cp(installed, libdir)
-                    os.tryrm(installed)
-                end
+            local bindir = path.join(installdir, "bin")
+            os.mkdir(libdir, bindir)
+            local dll = path.join(libdir, target:filename())
+            if os.isfile(dll) then
+                os.cp(dll, bindir)
+                os.rm(dll)
+            end
+            local pdb = path.join(bindir, "rime.pdb")
+            if os.isfile(pdb) then
+                os.cp(pdb, libdir)
+                os.rm(pdb)
             end
         end
         if target:is_plat("macosx") and is_config("deps", "managed") and not has_config("separate_libs") then
@@ -289,7 +292,8 @@ target("rime")
             local library = target:filename()
             table.insert(cmake, "  add_library(Rime::Rime SHARED IMPORTED)")
             table.insert(cmake, "  set_target_properties(Rime::Rime PROPERTIES")
-            table.insert(cmake, "    IMPORTED_LOCATION \"${_rime_prefix}/lib/" .. library .. "\"")
+            local runtime_dir = is_plat("windows", "mingw") and "bin" or "lib"
+            table.insert(cmake, "    IMPORTED_LOCATION \"${_rime_prefix}/" .. runtime_dir .. "/" .. library .. "\"")
             if #components > 0 then
                 local links = {"${_rime_prefix}/lib/librime-split-link.a"}
                 local suffix = is_plat("macosx") and ".dylib" or ".so"
