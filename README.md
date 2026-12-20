@@ -62,9 +62,11 @@ xmake install -o dist
 ```
 
 See [doc/build.md](doc/build.md) for options, system-dependency setup, the
-installed SDK layout and the current migration status. The legacy Make and
-CMake entry points remain temporarily while external plugins and downstream
-projects move to native Xmake declarations.
+installed SDK layout and migration status. The legacy Make and CMake build
+entry points are retained temporarily. This fork requires
+[explicit plugin registration](doc/build.md#registering-an-additional-plugin)
+instead of automatic source discovery. CMake projects can still consume the
+installed SDK.
 
 Runtime dependencies
 ---

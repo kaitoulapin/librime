@@ -162,8 +162,26 @@ and Boost.Locale for the same toolchain and architecture.
 
 Use `--modular_plugins=y` instead of `--merged_plugins=y` for separate plugin
 libraries on Unix. To prefetch without configuring or building, run
-`xmake rime_plugin_sources --plugins=lua,predict`. Only the names in the
-manifest are supported; arbitrary plugin directories are not scanned.
+`xmake rime_plugin_sources --plugins=lua,predict`.
+
+### Registering an additional plugin
+
+This fork does not carry forward the legacy CMake build's automatic
+discovery of plugin sources under `plugins/`. A local checkout there
+can override the source for a registered plugin, but it does not register
+a new one.
+
+1. Add `xmake/plugins/specs/<name>.lua`, using
+   [the Predict spec](../xmake/plugins/specs/predict.lua) as an example.
+   Set the repository, pinned commit, include directories and source
+   patterns; add any plugin-specific build wiring if needed.
+2. Add the name to the supported-name registry in
+   [`xmake/plugins/selection.lua`](../xmake/plugins/selection.lua).
+3. Include it in `--plugins=...` and enable merged or modular plugins.
+
+This is a build-time policy for this fork only. It does not change upstream
+librime, the installed CMake SDK, or runtime loading of already-built Unix
+plugins when the external loader is enabled.
 
 ## Output and installation
 
@@ -239,9 +257,9 @@ be removed:
   Linux x64 GCC Debug, Clang Debug with ASan/LSan/UBSan, and static/split
   SDK checks also run in this workflow. The MinGW lane verifies the system
   dependency build; it does not gate standalone OpenCC data packaging.
-- The Xmake plugin list supports Lua, Octagram, Predict and Charcode; the
-  old top-level `RIME_PLUGINS` setting is not read by Xmake. This isn't a
-  general plugin SDK: arbitrary third-party plugins need a build integration.
+- The Xmake plugin list supports Lua, Octagram, Predict and Charcode out of
+  the box. The legacy top-level `RIME_PLUGINS` setting is not read by Xmake;
+  [register additional plugins explicitly](#registering-an-additional-plugin).
   On Windows, use merged plugins; the runtime loader hasn't implemented DLL
   lookup and the private C++ interface is not fully exported.
 - The Debian 13 Docker build (`docker build -t librime .`) uses Xmake 3.1.3
