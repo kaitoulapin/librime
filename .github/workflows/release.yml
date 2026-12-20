@@ -1,34 +1,28 @@
-name: Legacy release build
+name: Publish release
 
 on:
   workflow_call:
-
-# Keep the original release producers and archive formats until release migration.
-permissions:
-  contents: read
+    inputs:
+      preview_release:
+        type: boolean
+        default: false
 
 jobs:
-  linux:
-    uses: ./.github/workflows/linux-build.yml
-
-  macos:
-    uses: ./.github/workflows/macos-build.yml
-    with:
-      rime_plugins: hchunhui/librime-lua lotem/librime-octagram rime/librime-predict
-
-  windows:
-    uses: ./.github/workflows/windows-build.yml
-    with:
-      rime_plugins: hchunhui/librime-lua lotem/librime-octagram rime/librime-predict
-
   release:
-    needs: [linux, macos, windows]
+    # Repeat the destination guard here, not just in the calling workflow.
+    if: >-
+      ${{ !inputs.preview_release &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref_type == 'tag' ||
+      (github.repository == 'rime/librime' && github.ref == 'refs/heads/master')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - name: Checkout last commit
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Extract changelog
         if: ${{ github.ref_type == 'tag' }}
@@ -65,20 +59,20 @@ jobs:
               print(f"::warning::No changelog entry found for {version} in CHANGELOG.md")
           EOF
 
+      - name: Download validated Xmake archives
+        uses: actions/download-artifact@v8
+        with:
+          pattern: artifact-*
+          path: artifact
+          merge-multiple: true
+
       - name: Remove previous nightly release
-        if: ${{ github.ref_type != 'tag' }}
+        if: ${{ github.repository == 'rime/librime' && github.ref == 'refs/heads/master' }}
         continue-on-error: true
         run: |
           gh release delete --yes --cleanup-tag latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      # Checkout action will delete the working folder, download the artifacts after the checkout
-      - name: Download artifacts
-        uses: actions/download-artifact@v8
-        with:
-          path: artifact
-          merge-multiple: true
 
       - name: Create Nightly release
         if: ${{ github.repository == 'rime/librime' && github.ref == 'refs/heads/master' }}
@@ -86,7 +80,9 @@ jobs:
         with:
           name: "Nightly Build"
           tag_name: latest
+          target_commitish: ${{ github.sha }}
           prerelease: true
+          fail_on_unmatched_files: true
           files: |
             artifact/*
 
@@ -99,5 +95,6 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           body_path: ${{ steps.extract_changelog.outputs.path }}
           generate_release_notes: ${{ steps.extract_changelog.outputs.path == '' }}
+          fail_on_unmatched_files: true
           files: |
             artifact/*

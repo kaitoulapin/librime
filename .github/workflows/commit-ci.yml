@@ -8,6 +8,11 @@ on:
       - '[0-9]+.*'
   pull_request:
   workflow_dispatch:
+    inputs:
+      preview_release:
+        description: Validate release assets without publishing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,16 +21,17 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     outputs:
-      legacy_release: ${{ steps.route.outputs.legacy_release }}
+      publish_release: ${{ steps.route.outputs.publish_release }}
     steps:
       - name: Choose build route
         id: route
         env:
-          LEGACY_RELEASE: >-
-            ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+          PUBLISH_RELEASE: >-
+            ${{ !inputs.preview_release &&
+            (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
             ((github.repository == 'rime/librime' && github.ref == 'refs/heads/master') ||
             github.ref_type == 'tag') }}
-        run: echo "legacy_release=$LEGACY_RELEASE" >> "$GITHUB_OUTPUT"
+        run: echo "publish_release=$PUBLISH_RELEASE" >> "$GITHUB_OUTPUT"
 
       - name: Checkout last commit
         uses: actions/checkout@v7
@@ -38,35 +44,52 @@ jobs:
 
   linux:
     needs: lint
-    if: needs.lint.outputs.legacy_release == 'false'
     uses: ./.github/workflows/xmake-linux-build.yml
 
   macos:
     needs: lint
-    if: needs.lint.outputs.legacy_release == 'false'
     uses: ./.github/workflows/xmake-macos-build.yml
     with:
       rime_plugins: hchunhui/librime-lua lotem/librime-octagram rime/librime-predict
 
   windows:
     needs: lint
-    if: needs.lint.outputs.legacy_release == 'false'
     uses: ./.github/workflows/xmake-windows-build.yml
     with:
       rime_plugins: hchunhui/librime-lua lotem/librime-octagram rime/librime-predict
 
   freebsd:
     needs: lint
-    if: needs.lint.outputs.legacy_release == 'false'
+    if: needs.lint.outputs.publish_release != 'true'
     uses: ./.github/workflows/xmake-freebsd-build.yml
 
   docker:
     needs: lint
     uses: ./.github/workflows/docker-build.yml
 
+  release-assets:
+    name: Validate Xmake release archives
+    needs: [lint, linux, macos, windows]
+    if: needs.lint.outputs.publish_release == 'true' || inputs.preview_release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout last commit
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Download Xmake archives by producer
+        uses: actions/download-artifact@v8
+        with:
+          pattern: artifact-*
+          path: artifact
+      - name: Check release archive inventory
+        run: python3 .github/scripts/check-release-assets.py artifact "$(git describe --always)"
+
   release:
-    needs: lint
-    if: needs.lint.outputs.legacy_release == 'true'
+    needs: [lint, release-assets]
+    if: needs.lint.outputs.publish_release == 'true'
     permissions:
       contents: write
-    uses: ./.github/workflows/legacy-release.yml
+    uses: ./.github/workflows/release.yml
+    with:
+      preview_release: ${{ inputs.preview_release || false }}

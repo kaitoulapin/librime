@@ -222,10 +222,14 @@ be removed:
   with Debian system libraries. It builds all four merged plugins, runs the
   tests, and checks the installed SDK and plugin registration. This build
   image is not a release target.
-- Switch release packaging to Xmake. The
-  [release-only build](../.github/workflows/legacy-release.yml) still uses
-  CMake. A release run selects those legacy platform producers instead of
-  running both platform matrices; its archive formats are unchanged.
+- Stable drafts and upstream Nightly builds publish the Windows and macOS
+  archives from the same Xmake Commit CI run, after the Linux tests and
+  release archive inventory pass. Use Commit CI's manual
+  `preview_release` input to validate the same archive set without
+  publishing. Windows native builds include the separate dependency SDK;
+  MinGW uses the `Windows-mingw-x64.tar.bz2` suffix. macOS ships a
+  Universal `.tar.zst` with OpenCC runtime data; the old CMake-only
+  macOS dependency archive is not published by Xmake.
 - Export transitive static-link requirements through the installed CMake
   package metadata. `rime.pc` now records dependency flags in `Libs.private`
   for `pkg-config --static`, but the legacy CMake lookup module does not yet
