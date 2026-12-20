@@ -83,11 +83,13 @@ Build-tree products are under `build/`: the shared library is in
 No generated configuration header is written below `src/`.
 
 `xmake install -o PREFIX` installs public C headers, the import/static library,
-the Windows DLL and PDB in `lib/`, the public tools in `bin/`, preset data when
-present and enabled, `rime.pc`, and the legacy CMake lookup module under
-`share/cmake/rime/`. The Windows layout intentionally includes `lib/rime.dll`
-for compatibility with existing SDK consumers. Tests and the extra console or
-benchmark executables are not installed.
+the Windows DLL, import library and PDB in `lib/`, the public tools in `bin/`,
+preset data when present and enabled, `rime.pc` on non-MSVC toolchains, and the
+legacy CMake lookup module under `share/cmake/rime/`. The installed MSVC layout
+keeps `rime.dll` in `lib/` for compatibility with existing SDK consumers.
+`rime.pc` derives its prefix from `${pcfiledir}` so staged SDKs are
+relocatable. Tests and the extra console or benchmark executables are not
+installed.
 
 ## Migration status
 

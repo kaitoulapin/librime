@@ -29,7 +29,7 @@ rule("rime.policy")
         target:add("includedirs", "xmake/compat", {public = false})
         target:add("includedirs", "$(builddir)", {public = false})
 
-        if target:is_plat("windows") then
+        if target:is_plat("windows", "mingw") then
             target:add("defines", "_CRT_SECURE_NO_WARNINGS")
         end
         if target:is_plat("windows") and target:has_tool("cc", "cl", "clang_cl") then
@@ -139,7 +139,7 @@ target("rime")
         add_defines("RIME_NO_TIMESTAMP")
     end
     on_config(function (target)
-        if target:is_plat("windows") then
+        if target:is_plat("windows", "mingw") then
             local version = (io.readfile(path.join(os.projectdir(), "VERSION")):gsub("%s+", ""))
             local msvc_abi = target:has_tool("cc", "cl", "clang_cl")
             local rc = io.readfile(path.join(os.projectdir(), "src/rime.rc"))
@@ -207,17 +207,22 @@ target("rime")
             end
         end
         os.tryrm(path.join(installdir, "include/include"))
-        if is_plat("windows") and target:kind() == "shared" then
+        if (is_plat("windows") or is_plat("mingw")) and target:kind() == "shared" then
             local libdir = path.join(installdir, "lib")
             os.mkdir(libdir)
-            os.cp(path.join(installdir, "bin/rime.dll"), libdir)
-            os.trycp(path.join(installdir, "bin/rime.pdb"), libdir)
+            for _, name in ipairs({"rime.dll", "librime.dll", "rime.pdb", "librime.pdb"}) do
+                local installed = path.join(installdir, "bin", name)
+                if os.isfile(installed) then
+                    os.cp(installed, libdir)
+                    os.tryrm(installed)
+                end
+            end
         end
         os.mkdir(path.join(installdir, "share/cmake/rime"))
         os.cp(path.join(projectdir, "cmake/RimeConfig.cmake"),
             path.join(installdir, "share/cmake/rime"))
         local pc = [[
-prefix=%s
+prefix=${pcfiledir}/../..
 exec_prefix=${prefix}
 libdir=${prefix}/lib
 includedir=${prefix}/include
@@ -231,11 +236,12 @@ Cflags: -I${includedir}
 Libs: -L${libdir} -lrime
 ]]
         local version = (io.readfile(path.join(projectdir, "VERSION")):gsub("%s+", ""))
-        local prefix = path.unix(path.absolute(installdir))
-        os.mkdir(path.join(installdir, "lib/pkgconfig"))
-        io.writefile(path.join(installdir, "lib/pkgconfig/rime.pc"),
-            string.format(pc, prefix, get_config("rime_data_dir"),
-                get_config("rime_plugins_dir"), version))
+        if not is_plat("windows") then
+            os.mkdir(path.join(installdir, "lib/pkgconfig"))
+            io.writefile(path.join(installdir, "lib/pkgconfig/rime.pc"),
+                string.format(pc, get_config("rime_data_dir"),
+                    get_config("rime_plugins_dir"), version))
+        end
         if has_config("data") then
             local datadir = path.join(installdir, "share", get_config("rime_data_dir"))
             os.mkdir(datadir)
