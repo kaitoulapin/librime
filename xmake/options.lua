@@ -60,6 +60,11 @@ option("private_headers")
     set_description("Install headers used by externally built Rime plugins")
 option_end()
 
+option("merged_plugins")
+    set_default(false)
+    set_description("Compile pinned Lua, Octagram and Predict sources into librime")
+option_end()
+
 option("asan")
     set_default(false)
     set_description("Enable AddressSanitizer for first-party GCC/Clang targets on Unix")

@@ -7,12 +7,18 @@ on:
         default: ${{ github.repository }}
         required: false
         type: string
+      rime_plugins:
+        default: ''
+        required: false
+        type: string
 
 jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
+    env:
+      RIME_PLUGINS: ${{ inputs.rime_plugins }}
     strategy:
       fail-fast: false
       matrix:
@@ -49,6 +55,42 @@ jobs:
       - name: Configure build metadata
         shell: pwsh
         run: echo "git_ref_name=$(git describe --always)" >> $env:GITHUB_ENV
+      - name: Prepare pinned plugin sources
+        if: matrix.compiler == 'msvc'
+        shell: pwsh
+        run: |
+          if (-not $env:RIME_PLUGINS) { exit 0 }
+          .\action-install-plugins-windows.bat
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $pins = [ordered]@{
+            'plugins/lua' = 'e4f42df4b6fe12c448926cf6d0a46fe594d92d9f'
+            'plugins/octagram' = '57d18b9f58e5284bd891d559f6bdd16cf60341e9'
+            'plugins/predict' = '920bd41ebf6f9bf6855d14fbe80212e54e749791'
+          }
+          foreach ($entry in $pins.GetEnumerator()) {
+            git -C $entry.Key fetch --depth 1 origin $entry.Value
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            git -C $entry.Key checkout --detach $entry.Value
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          $luaThirdparty = '9e5bb71db1544913f8005dadc3df8439c00d08b7'
+          git -C plugins/lua/thirdparty fetch --depth 1 origin $luaThirdparty
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C plugins/lua/thirdparty checkout --detach $luaThirdparty
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $info = @(
+            "RIME_PLUGINS=$env:RIME_PLUGINS"
+            "librime $(git describe --always)"
+          )
+          foreach ($plugin in @(
+            @('hchunhui/librime-lua', 'plugins/lua'),
+            @('lotem/librime-octagram', 'plugins/octagram'),
+            @('rime/librime-predict', 'plugins/predict')
+          )) {
+            $info += $plugin[0]
+            $info += (git -C $plugin[1] describe --always)
+          }
+          Set-Content version-info.txt $info
       - name: Set up Xmake
         uses: xmake-io/github-action-setup-xmake@v1
         with:
@@ -59,7 +101,9 @@ jobs:
         if: matrix.compiler == 'msvc'
         shell: pwsh
         run: |
-          xmake f -m release -y ${{ matrix.flags }}
+          $configArgs = @('-m', 'release', '-y') + ('${{ matrix.flags }}' -split ' ')
+          if ($env:RIME_PLUGINS) { $configArgs += '--merged_plugins=y' }
+          xmake f @configArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           xmake build -j 4
       - name: Build with managed dependencies and LLVM 22
@@ -77,8 +121,10 @@ jobs:
       - name: Create distributable
         shell: pwsh
         run: |
-          "RIME_PLUGINS=" | Set-Content version-info.txt
-          "librime $(git describe --always)" | Add-Content version-info.txt
+          if (-not (Test-Path version-info.txt)) {
+            "RIME_PLUGINS=" | Set-Content version-info.txt
+            "librime $(git describe --always)" | Add-Content version-info.txt
+          }
           $archive = "rime-${env:git_ref_name}-Windows-${{ matrix.compiler }}-${{ matrix.arch }}.7z"
           7z a $archive dist version-info.txt
           "archive=$archive" >> $env:GITHUB_ENV

@@ -84,7 +84,25 @@ target("rime")
         add_defines("RIME_EXPORTS")
         add_defines("RIME_BUILD_SHARED_LIBS")
     end
-    add_defines("RIME_EXTRA_MODULES=")
+    if has_config("merged_plugins") then
+        add_defines("RIME_EXTRA_MODULES=(lua)(octagram)(predict)")
+        add_defines("LUA_COMPAT_5_3")
+        add_includedirs(
+            "plugins/lua/src",
+            "plugins/lua/src/lib",
+            "plugins/lua/thirdparty/lua5.4",
+            "plugins/octagram/src",
+            "plugins/predict/src")
+        add_files(
+            "plugins/lua/src/*.cc",
+            "plugins/lua/src/lib/*.cc",
+            "plugins/octagram/src/*.cc",
+            "plugins/predict/src/*.cc")
+        add_files("plugins/lua/thirdparty/lua5.4/*.c",
+            {defines = "LUA_BUILD_AS_DLL"})
+    else
+        add_defines("RIME_EXTRA_MODULES=")
+    end
     add_files(
         "src/rime_api.cc",
         "src/rime_api_stdbool.cc",
