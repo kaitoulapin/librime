@@ -132,6 +132,7 @@ jobs:
                      'darts', 'gtest', 'utfcpp')
           foreach ($name in $names) {
             $package = Join-Path $root "$($name.Substring(0, 1))\$name"
+            if ($name -eq 'opencc') { $package = Join-Path $package '1.4.2' }
             if (-not (Test-Path $package)) { continue }
             $dirs = Get-ChildItem $package -Recurse -Directory -Depth 2
             switch ($name) {
@@ -176,11 +177,11 @@ jobs:
               }
             }
           }
-          # The package's data set omits these OpenCC 1.1.9 files that the
-          # legacy SDK shipped. They are small generated dictionaries/configs.
-          Get-ChildItem (Join-Path $PWD 'xmake\opencc-sdk') -File |
-            Where-Object { $_.Name -ne 'README.md' } |
-            Copy-Item -Destination (Join-Path $stage 'share\opencc') -Force
+          foreach ($config in @('t2s.json', 's2hkp.json', 'hk2sp.json')) {
+            if (-not (Test-Path (Join-Path $stage "share/opencc/$config"))) {
+              throw "OpenCC 1.4.2 dependency SDK is missing $config"
+            }
+          }
       - name: Create distributable
         shell: pwsh
         run: |

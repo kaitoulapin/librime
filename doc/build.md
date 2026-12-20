@@ -43,6 +43,9 @@ system libraries must use the matching dynamic runtime. `managed` mode selects
 the static MSVC runtime (`/MT`, or `/MTd` for Debug) for all packages and Rime
 targets. The two dependency modes are never mixed implicitly.
 
+Managed builds use OpenCC 1.4.2, matching the CMake submodule. The recipe builds
+the library and dictionaries together from the pinned upstream source release.
+
 OpenCC dictionaries are runtime data, not header dependencies. In `system`
 mode pass their directory explicitly when running tests, for example
 `--opencc_dict_dir=/path/to/share/opencc`.
