@@ -30,26 +30,13 @@ RUN set -eux; \
 
 WORKDIR /librime
 
-# Pin the four plugins from the previous Docker build. Keep dependency layers
-# independent of edits to the librime sources.
-COPY xmake/patches/charcode-cxx-export.patch /tmp/charcode-cxx-export.patch
-RUN set -eux; \
-  fetch_plugin() { \
-    git init -q "$1"; \
-    git -C "$1" remote add origin "https://github.com/$2.git"; \
-    git -C "$1" fetch --depth 1 origin "$3"; \
-    git -C "$1" checkout --detach FETCH_HEAD; \
-  }; \
-  fetch_plugin plugins/charcode rime/librime-charcode 55e7f563e999802d41a13ba02657c1be4b2011b4; \
-  fetch_plugin plugins/lua hchunhui/librime-lua e4f42df4b6fe12c448926cf6d0a46fe594d92d9f; \
-  fetch_plugin plugins/octagram lotem/librime-octagram 57d18b9f58e5284bd891d559f6bdd16cf60341e9; \
-  fetch_plugin plugins/predict rime/librime-predict 920bd41ebf6f9bf6855d14fbe80212e54e749791; \
-  fetch_plugin plugins/lua/thirdparty hchunhui/librime-lua 9e5bb71db1544913f8005dadc3df8439c00d08b7; \
-  git -C plugins/charcode apply /tmp/charcode-cxx-export.patch; \
-  rm /tmp/charcode-cxx-export.patch
-
-COPY . .
 ENV XMAKE_ROOT=y
+ENV RIME_PLUGINS=charcode,lua,octagram,predict
+# Cache pinned plugin sources independently of changes to librime's C++ files.
+COPY xmake.lua VERSION ./
+COPY xmake/ xmake/
+RUN xmake rime_plugin_sources --plugins="$RIME_PLUGINS"
+COPY . .
 
 RUN set -eux; \
   utf8_header="$(dpkg-query -L libutfcpp-dev | grep '/utf8\.h$' | head -n 1)"; \
@@ -57,7 +44,7 @@ RUN set -eux; \
   xmake f -m release --toolchain=gcc --deps=system -y \
     --includedirs="$(dirname "$utf8_header")" \
     --opencc_dict_dir=/usr/share/opencc \
-    --merged_plugins=y --plugins=charcode,lua,octagram,predict; \
+    --merged_plugins=y --plugins="$RIME_PLUGINS"; \
   xmake build -j "$BUILD_JOBS"
 
 RUN xmake test -v

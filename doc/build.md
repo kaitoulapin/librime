@@ -120,31 +120,32 @@ As in the CMake build, the sample is a shared-library-only option.
 `lua,octagram,predict`; without a build mode enabled, the default build is
 still core-only. `--plugins=none` explicitly selects no plugins.
 
-For example, after preparing the default plugin sources as described below:
+On a clean checkout, Xmake fetches only the enabled plugins during
+configuration. For example, to build all four into librime:
 
 ```sh
-git clone https://github.com/rime/librime-charcode.git plugins/charcode
-git -C plugins/charcode checkout 55e7f563e999802d41a13ba02657c1be4b2011b4
-git -C plugins/charcode apply ../../xmake/patches/charcode-cxx-export.patch
 xmake f --plugins=lua,octagram,predict,charcode --merged_plugins=y
 xmake build rime
 ```
 
-The patch uses a C++ export annotation for Charcode's static member function
-instead of the C linkage macro, which MSVC rejects. Charcode enables Boost.Asio and Boost.Locale in managed mode. In system
-mode, provide the Asio headers and Boost.Locale for the same toolchain
-and architecture. Use
-`--modular_plugins=y` instead of `--merged_plugins=y` to build separate
-libraries. Only explicitly supported plugin names can be selected; there's
-no automatic scanning of arbitrary plugin directories.
+Xmake, CI and Docker use the repository and commit pins in
+[`xmake/plugin-specs/`](../xmake/plugin-specs/), including the
+separate Lua 5.4 source tree. Managed checkouts are reused under
+`.xmake/rime-plugins/`; changing a pin or a patch creates a new cache entry.
+A complete local checkout at `plugins/<name>` takes precedence and is not
+updated or patched by Xmake. If it is incomplete, finish it (including Lua's
+`thirdparty` tree) or move it aside to use the managed source instead.
 
+Xmake applies the C++ export patch to managed Charcode sources. For a local
+Charcode checkout that needs the patch, apply
+`xmake/patches/charcode-cxx-export.patch` yourself. Charcode enables Boost.Asio
+and Boost.Locale in managed mode. In system mode, provide the Asio headers
+and Boost.Locale for the same toolchain and architecture.
 
-For Windows MSVC bundles, CI materializes the plugin sources with
-`action-install-plugins-windows.bat` and then checks out fixed revisions:
-librime-lua `e4f42df4b6fe12c448926cf6d0a46fe594d92d9f`, its Lua 5.4.9
-thirdparty tree `9e5bb71db1544913f8005dadc3df8439c00d08b7`,
-librime-octagram `57d18b9f58e5284bd891d559f6bdd16cf60341e9`, and
-librime-predict `920bd41ebf6f9bf6855d14fbe80212e54e749791`.
+Use `--modular_plugins=y` instead of `--merged_plugins=y` for separate plugin
+libraries on Unix. To prefetch without configuring or building, run
+`xmake rime_plugin_sources --plugins=lua,predict`. Only the names in the
+manifest are supported; arbitrary plugin directories are not scanned.
 
 ## Output and installation
 

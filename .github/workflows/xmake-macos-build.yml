@@ -8,7 +8,7 @@ on:
         required: false
         type: string
       rime_plugins:
-        default: ''
+        default: lua,octagram,predict
         required: false
         type: string
 
@@ -61,33 +61,6 @@ jobs:
             macos-xmake-packages-v1-x86_64-${{ env.X86_64_DEPLOYMENT_TARGET }}-${{ env.XMAKE_VERSION }}-${{ steps.cache-layout.outputs.toolchain }}-${{ hashFiles('xmake.lua', 'xmake/options.lua', 'xmake/packages.lua', 'xmake/packages/**', 'xmake/plugins.lua') }}
       - name: Configure build metadata
         run: echo "git_ref_name=$(git describe --always)" >> "$GITHUB_ENV"
-      - name: Prepare pinned plugin sources
-        run: |
-          if [ -n "${RIME_PLUGINS:-}" ]; then
-            bash ./action-install-plugins-macos.sh
-            for entry in \
-              "plugins/lua e4f42df4b6fe12c448926cf6d0a46fe594d92d9f" \
-              "plugins/octagram 57d18b9f58e5284bd891d559f6bdd16cf60341e9" \
-              "plugins/predict 920bd41ebf6f9bf6855d14fbe80212e54e749791"; do
-              set -- $entry
-              git -C "$1" fetch --depth 1 origin "$2"
-              git -C "$1" checkout --detach "$2"
-            done
-            git -C plugins/lua/thirdparty fetch --depth 1 origin 9e5bb71db1544913f8005dadc3df8439c00d08b7
-            git -C plugins/lua/thirdparty checkout --detach 9e5bb71db1544913f8005dadc3df8439c00d08b7
-            {
-              echo "RIME_PLUGINS=${RIME_PLUGINS}"
-              echo "librime $(git describe --always)"
-              for entry in \
-                "hchunhui/librime-lua plugins/lua" \
-                "lotem/librime-octagram plugins/octagram" \
-                "rime/librime-predict plugins/predict"; do
-                set -- $entry
-                echo "$1"
-                git -C "$2" describe --always
-              done
-            } > version-info.txt
-          fi
       - name: Build and test the ARM64 slice
         env:
           MACOSX_DEPLOYMENT_TARGET: ${{ env.ARM64_DEPLOYMENT_TARGET }}
@@ -95,7 +68,7 @@ jobs:
           XMAKE_PKG_INSTALLDIR: ${{ runner.temp }}/xmake-packages-arm64
         run: |
           test "$(uname -m)" = arm64
-          xmake f -c -p macosx -m release -a arm64 --toolchain=clang --modular_plugins=y -o build-arm64 -y
+          xmake f -c -p macosx -m release -a arm64 --toolchain=clang --modular_plugins=y --plugins="$RIME_PLUGINS" -o build-arm64 -y
           xmake build -j 4
           xmake test -v
           xmake install -o arm64/dist -y
@@ -107,13 +80,14 @@ jobs:
         run: |
           # The generic Clang toolchain can use the ARM host for package
           # link probes. Xcode sets an explicit x86_64 Apple target triple.
-          xmake f -c -p macosx -m release -a x86_64 --toolchain=xcode --target_minver="$MACOSX_DEPLOYMENT_TARGET" --modular_plugins=y --tests=n -o build-x86_64 -y
+          xmake f -c -p macosx -m release -a x86_64 --toolchain=xcode --target_minver="$MACOSX_DEPLOYMENT_TARGET" --modular_plugins=y --plugins="$RIME_PLUGINS" --tests=n -o build-x86_64 -y
           xmake build -j 4
           xmake install -o x86_64/dist -y
       - name: Merge and test the Universal package
         shell: bash
         run: |
           command -v zstd >/dev/null || brew install zstd
+          xmake rime_plugin_sources --plugins="$RIME_PLUGINS" --version-info=version-info.txt
           python3 .github/scripts/merge-macos-universal.py arm64/dist x86_64/dist dist
           archive="rime-${git_ref_name}-macOS-universal.tar.zst"
           tar -cf - dist version-info.txt | zstd -q -10 -o "$archive"
