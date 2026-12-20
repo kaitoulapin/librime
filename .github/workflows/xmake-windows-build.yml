@@ -177,6 +177,14 @@ jobs:
               }
             }
           }
+          # Match the legacy Windows dependency SDK without duplicating sources.
+          $sdkInclude = Join-Path $stage 'include'
+          $keysymDir = Join-Path $sdkInclude 'X11'
+          New-Item -ItemType Directory -Force -Path $keysymDir | Out-Null
+          foreach ($header in @('keysym.h', 'keysymdef.h')) {
+            Copy-Item -LiteralPath (Join-Path 'include/X11' $header) -Destination $keysymDir -Force
+          }
+          Copy-Item -LiteralPath 'include/COPYING.darts-clone' -Destination $sdkInclude -Force
           foreach ($config in @('t2s.json', 's2hkp.json', 'hk2sp.json')) {
             if (-not (Test-Path (Join-Path $stage "share/opencc/$config"))) {
               throw "OpenCC 1.4.2 dependency SDK is missing $config"
