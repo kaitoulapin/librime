@@ -206,26 +206,22 @@ covers the monolithic shared or static `rime` library, its tools and
 `rime_test`. The following work is required before the legacy entry points can
 be removed:
 
-- Extend the verified hosted matrix. The blocking
-  [Xmake CI](../.github/workflows/xmake-ci.yml), organized into reusable
-  per-OS workflows like the legacy pipeline, now builds, links and
-  runs the tests and installs the SDK with managed dependencies on Linux
-  x64/arm64 with GCC and Clang, macOS arm64, Windows x64/x86/arm64 with
-  MSVC, Windows x64/arm64 Clang, and Windows MinGW UCRT64. Windows x64 Clang
-  also passes after the workflow installs a checksum-pinned LLVM 22.1.8,
-  since the hosted image's LLVM 20 is rejected by its Visual Studio 2026 STL.
-  Linux x64 GCC Debug and Linux x64 Clang Debug with ASan, LSan and UBSan
-  are also gated. macOS universal artifacts, Windows Debug, the remaining sanitizer
-  combinations and release packaging still need equivalent lanes. The
-  system-dependency mode has been exercised locally on Windows x64 MSVC and
-  in the hosted MinGW lane.
+- [Commit CI](../.github/workflows/commit-ci.yml) runs one platform matrix
+  for ordinary pushes, pull requests and manual runs: Linux x64/arm64 with
+  GCC and Clang, macOS Universal, Windows x64/x86/arm64 with MSVC,
+  Windows x64/arm64 with clang-cl, and Windows x64 with MinGW UCRT64.
+  Linux x64 GCC Debug, Clang Debug with ASan/LSan/UBSan, and static/split
+  SDK checks also run in this workflow. The MinGW lane verifies the system
+  dependency build; it does not gate standalone OpenCC data packaging.
 - The Xmake plugin list supports Lua, Octagram, Predict and Charcode; the
   old top-level `RIME_PLUGINS` setting is not read by Xmake. This isn't a
   general plugin SDK: arbitrary third-party plugins need a build integration.
   On Windows, use merged plugins; the runtime loader hasn't implemented DLL
   lookup and the private C++ interface is not fully exported.
-- Switch Docker and release packaging to Xmake. They still use the legacy
-  build on this branch.
+- Switch Docker and release packaging to Xmake. Docker and the
+  [release-only build](../.github/workflows/legacy-release.yml) still use
+  CMake. A release run selects those legacy platform producers instead of
+  running both platform matrices; its archive formats are unchanged.
 - Export transitive static-link requirements through the installed CMake
   package metadata. `rime.pc` now records dependency flags in `Libs.private`
   for `pkg-config --static`, but the legacy CMake lookup module does not yet

@@ -14,7 +14,7 @@ on:
 
 jobs:
   build:
-    name: macOS-Universal
+    name: build (macos-26, universal)
     runs-on: macos-26
     timeout-minutes: 180
     env:

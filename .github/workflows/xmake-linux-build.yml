@@ -10,7 +10,7 @@ on:
 
 jobs:
   build:
-    name: ${{ matrix.name }}
+    name: build (${{ matrix.os }}, ${{ matrix.cc }}, ${{ matrix.arch }}${{ matrix.variant && format(', {0}', matrix.variant) || '' }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
     env:
@@ -20,14 +20,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux-x64-gcc, os: ubuntu-latest, flags: "--toolchain=gcc", mode: release, cc: gcc, cxx: g++ }
-          - { name: linux-x64-clang, os: ubuntu-latest, flags: "--toolchain=clang", mode: release, cc: clang, cxx: clang++ }
-          - { name: linux-arm64-gcc, os: ubuntu-26.04-arm, flags: "--toolchain=gcc", mode: release, cc: gcc, cxx: g++ }
-          - { name: linux-arm64-clang, os: ubuntu-26.04-arm, flags: "--toolchain=clang", mode: release, cc: clang, cxx: clang++ }
-          - { name: linux-x64-gcc-debug, os: ubuntu-latest, flags: "--toolchain=gcc", mode: debug, cc: gcc, cxx: g++ }
-          - { name: linux-x64-clang-sanitizers, os: ubuntu-latest, flags: "--toolchain=clang --asan=y --ubsan=y", mode: debug, cc: clang, cxx: clang++, sanitizers: true }
-          - { name: linux-x64-gcc-split, os: ubuntu-latest, flags: "--toolchain=gcc --separate_libs=y --install_bindir=tools/bin --install_libdir=lib64 --install_datadir=assets/share --install_includedir=sdk/include", mode: release, cc: gcc, cxx: g++, installed_sdk: true, custom_layout: true }
-          - { name: linux-x64-gcc-static, os: ubuntu-latest, flags: "--toolchain=gcc --library=static --tests=n", mode: release, cc: gcc, cxx: g++, installed_sdk: true, static: true }
+          - { name: linux-x64-gcc, os: ubuntu-latest, arch: x64, flags: "--toolchain=gcc", mode: release, cc: gcc, cxx: g++ }
+          - { name: linux-x64-clang, os: ubuntu-latest, arch: x64, flags: "--toolchain=clang", mode: release, cc: clang, cxx: clang++ }
+          - { name: linux-arm64-gcc, os: ubuntu-26.04-arm, arch: arm64, flags: "--toolchain=gcc", mode: release, cc: gcc, cxx: g++ }
+          - { name: linux-arm64-clang, os: ubuntu-26.04-arm, arch: arm64, flags: "--toolchain=clang", mode: release, cc: clang, cxx: clang++ }
+          - { name: linux-x64-gcc-debug, os: ubuntu-latest, arch: x64, variant: debug, flags: "--toolchain=gcc", mode: debug, cc: gcc, cxx: g++ }
+          - { name: linux-x64-clang-sanitizers, os: ubuntu-latest, arch: x64, variant: sanitizers, flags: "--toolchain=clang --asan=y --ubsan=y", mode: debug, cc: clang, cxx: clang++, sanitizers: true }
+          - { name: linux-x64-gcc-split, os: ubuntu-latest, arch: x64, variant: split, flags: "--toolchain=gcc --separate_libs=y --install_bindir=tools/bin --install_libdir=lib64 --install_datadir=assets/share --install_includedir=sdk/include", mode: release, cc: gcc, cxx: g++, installed_sdk: true, custom_layout: true }
+          - { name: linux-x64-gcc-static, os: ubuntu-latest, arch: x64, variant: static, flags: "--toolchain=gcc --library=static --tests=n", mode: release, cc: gcc, cxx: g++, installed_sdk: true, static: true }
     steps:
       - name: Checkout last commit
         uses: actions/checkout@v7

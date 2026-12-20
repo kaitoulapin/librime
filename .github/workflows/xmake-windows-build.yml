@@ -14,7 +14,7 @@ on:
 
 jobs:
   build:
-    name: ${{ matrix.name }}
+    name: build (${{ matrix.os }}, ${{ matrix.compiler }}, ${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
     env:
@@ -251,7 +251,7 @@ jobs:
             ${{ env.deps_archive }}
 
   build-mingw:
-    name: Windows-MinGW-UCRT64
+    name: build (windows-latest, mingw, x64)
     runs-on: windows-latest
     timeout-minutes: 180
     env:
@@ -346,9 +346,9 @@ jobs:
               echo "librime $(git describe --always)"
             } > version-info.txt
           fi
-          tar -cjvf "rime-${git_ref_name}-Windows-MinGW-UCRT64.tar.bz2" dist version-info.txt
+          tar -cjvf "rime-${git_ref_name}-Windows-mingw-x64.tar.bz2" dist version-info.txt
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: artifact-Windows-MinGW-UCRT64
-          path: rime-${{ env.git_ref_name }}-Windows-MinGW-UCRT64.tar.bz2
+          name: artifact-Windows-mingw-x64
+          path: rime-${{ env.git_ref_name }}-Windows-mingw-x64.tar.bz2
