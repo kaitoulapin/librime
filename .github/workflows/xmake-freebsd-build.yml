@@ -1,0 +1,56 @@
+name: Xmake FreeBSD build
+
+on:
+  workflow_call:
+
+jobs:
+  build:
+    name: build (freebsd-15.1, clang, x64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    # Keep the trial visible without making BSD a required platform yet.
+    continue-on-error: true
+    steps:
+      - name: Checkout last commit
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build, test and install in FreeBSD
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: '15.1'
+          arch: x86_64
+          cpu: '4'
+          copyback: false
+          prepare: |
+            set -eu
+            pkg install -y xmake-io boost-libs leveldb marisa-trie opencc yaml-cpp utf8cpp googletest cmake
+          run: |
+            set -eu
+            freebsd-version
+            test "$(uname -m)" = amd64
+            clang --version
+            test -f /usr/local/include/utf8cpp/utf8.h
+            test -f /usr/local/share/opencc/t2s.json
+
+            # The VM may run commands as root. Do not use the host's Xmake.
+            if [ "$(id -u)" -eq 0 ]; then
+              export XMAKE_ROOT=y
+            fi
+            xmake --version
+            xmake f -p bsd -a x86_64 -m release --toolchain=clang -y \
+              --deps=system --dep_prefix=/usr/local \
+              --includedirs=/usr/local/include/utf8cpp \
+              --opencc_dict_dir=/usr/local/share/opencc
+            xmake build -j 4
+            xmake test -v
+            xmake install -o dist -y
+
+            # Check the installed SDK and tool from a different path.
+            mv dist "$PWD/rime-sdk-freebsd"
+            sdk="$PWD/rime-sdk-freebsd"
+            unset LD_LIBRARY_PATH
+            "$sdk/bin/rime_deployer"
+            cmake -S test/installed-sdk -B build/consumer-freebsd -DCMAKE_PREFIX_PATH="$sdk"
+            cmake --build build/consumer-freebsd
+            ctest --test-dir build/consumer-freebsd --output-on-failure

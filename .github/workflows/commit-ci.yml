@@ -55,6 +55,11 @@ jobs:
     with:
       rime_plugins: hchunhui/librime-lua lotem/librime-octagram rime/librime-predict
 
+  freebsd:
+    needs: lint
+    if: needs.lint.outputs.legacy_release == 'false'
+    uses: ./.github/workflows/xmake-freebsd-build.yml
+
   docker:
     needs: lint
     uses: ./.github/workflows/docker-build.yml
