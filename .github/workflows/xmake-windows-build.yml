@@ -129,16 +129,58 @@ jobs:
           }
           $root = Join-Path $env:LOCALAPPDATA '.xmake\packages'
           $names = @('boost', 'leveldb', 'yaml-cpp', 'marisa', 'opencc', 'snappy',
-                     'rapidjson', 'tclap', 'darts', 'gtest', 'utfcpp')
+                     'darts', 'gtest', 'utfcpp')
           foreach ($name in $names) {
             $package = Join-Path $root "$($name.Substring(0, 1))\$name"
             if (-not (Test-Path $package)) { continue }
-            foreach ($dir in Get-ChildItem $package -Recurse -Directory -Depth 2 |
-                Where-Object { $_.Name -in @('bin', 'include', 'lib', 'share') }) {
-              $dest = Join-Path $stage $dir.Name
-              Copy-Item -Path (Join-Path $dir.FullName '*') -Destination $dest -Recurse -Force
+            $dirs = Get-ChildItem $package -Recurse -Directory -Depth 2
+            switch ($name) {
+              'boost' {
+                # Rime's public C API does not expose Boost types. Static
+                # archives only need the two compiled Boost libraries.
+                $dirs = $dirs | Where-Object { $_.Name -eq 'lib' }
+                foreach ($dir in $dirs) {
+                  Get-ChildItem $dir.FullName -File |
+                    Where-Object { $_.Name -match '^libboost_(filesystem|atomic).*\.lib$' } |
+                    Copy-Item -Destination (Join-Path $stage 'lib') -Force
+                }
+              }
+              'snappy' {
+                $dirs = $dirs | Where-Object { $_.Name -eq 'lib' }
+                foreach ($dir in $dirs) {
+                  Get-ChildItem $dir.FullName -File |
+                    Where-Object { $_.Name -match '^snappy.*\.lib$' } |
+                    Copy-Item -Destination (Join-Path $stage 'lib') -Force
+                }
+              }
+              'utfcpp' {
+                foreach ($dir in ($dirs | Where-Object { $_.Name -eq 'include' })) {
+                  $utf8 = Join-Path $dir.FullName 'utf8cpp'
+                  if (Test-Path $utf8) {
+                    Copy-Item -Path (Join-Path $utf8 '*') -Destination (Join-Path $stage 'include') -Recurse -Force
+                  }
+                }
+              }
+              default {
+                foreach ($dir in ($dirs | Where-Object { $_.Name -in @('include', 'lib') })) {
+                  if ($name -eq 'marisa' -and $dir.FullName -notmatch '\\v0\.3\.1\\') { continue }
+                  $dest = Join-Path $stage $dir.Name
+                  Copy-Item -Path (Join-Path $dir.FullName '*') -Destination $dest -Recurse -Force
+                }
+                if ($name -eq 'opencc') {
+                  foreach ($dir in ($dirs | Where-Object { $_.Name -in @('bin', 'share') })) {
+                    $dest = Join-Path $stage $dir.Name
+                    Copy-Item -Path (Join-Path $dir.FullName '*') -Destination $dest -Recurse -Force
+                  }
+                }
+              }
             }
           }
+          # The package's data set omits these OpenCC 1.1.9 files that the
+          # legacy SDK shipped. They are small generated dictionaries/configs.
+          Get-ChildItem (Join-Path $PWD 'xmake\opencc-sdk') -File |
+            Where-Object { $_.Name -ne 'README.md' } |
+            Copy-Item -Destination (Join-Path $stage 'share\opencc') -Force
       - name: Create distributable
         shell: pwsh
         run: |
