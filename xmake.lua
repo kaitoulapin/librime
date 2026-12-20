@@ -7,8 +7,8 @@ includes("xmake/options.lua")
 
 includes("xmake/packages.lua", "xmake/plugins.lua", "xmake/components.lua", "xmake/sample.lua")
 
-local merged_plugins, modular_plugins, selected_plugins, plugin_config_error, add_plugin_sources =
-    rime_plugin_configuration()
+local merged_plugins, modular_plugins, selected_plugins, plugin_config_error, add_plugin_sources,
+      external_plugins = rime_plugin_configuration()
 
 if is_config("deps", "managed") then
     -- Precompiled archives are built for one CRT; managed mode must compile
@@ -138,8 +138,8 @@ target("rime")
         add_defines("RIME_EXPORTS")
         add_defines("RIME_BUILD_SHARED_LIBS")
     end
-    if merged_plugins and #selected_plugins > 0 then
-        local modules = {}
+    local modules = {}
+    if merged_plugins then
         for _, name in ipairs(selected_plugins) do
             table.insert(modules, "(" .. name .. ")")
             if not separate_libs then
@@ -147,16 +147,14 @@ target("rime")
                 add_plugin_sources(name, true)
             end
         end
-        add_defines("RIME_EXTRA_MODULES=" .. table.concat(modules))
-    elseif shared and modular_plugins and #selected_plugins > 0 and (separate_libs or is_plat("macosx")) then
-        -- Register the loader itself; each plugin is loaded from lib/rime-plugins.
-        add_defines("RIME_EXTRA_MODULES=(plugins)")
+    end
+    if external_plugins then
+        table.insert(modules, "(plugins)")
         if not separate_libs then
             add_files("plugins/plugins_module.cc")
         end
-    else
-        add_defines("RIME_EXTRA_MODULES=")
     end
+    add_defines("RIME_EXTRA_MODULES=" .. table.concat(modules))
     add_files(
         "src/rime_api.cc",
         "src/rime_api_stdbool.cc",
@@ -474,9 +472,9 @@ if shared and modular_plugins then
             add_deps("rime")
             if separate_libs then
                 add_deps("rime-dict", "rime-gears")
-                if is_plat("linux", "bsd") then
-                    add_rpathdirs("$ORIGIN/..")
-                end
+            end
+            if is_plat("linux", "bsd") then
+                add_rpathdirs("$ORIGIN/..")
             end
             add_values("rime.plugin_names", name)
             add_plugin_sources(name, false)

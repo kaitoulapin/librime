@@ -3,8 +3,8 @@ function rime_split_libraries()
     local libraries = {}
     if has_config("separate_libs") then
         libraries = {"rime-dict", "rime-gears", "rime-levers"}
-        local merged, modular, selected = rime_plugin_configuration()
-        if (merged or modular) and #selected > 0 then
+        local merged, _, selected, _, _, external = rime_plugin_configuration()
+        if external or (merged and #selected > 0) then
             table.insert(libraries, "rime-plugins")
         end
     end
@@ -93,8 +93,8 @@ function rime_define_split_libraries(add_plugin_sources)
         target_end()
     end
 
-    local merged, modular, selected = rime_plugin_configuration()
-    if (merged or modular) and #selected > 0 then
+    local merged, _, selected, _, _, external = rime_plugin_configuration()
+    if external or (merged and #selected > 0) then
         target("rime-plugins")
             set_kind("shared")
             add_rules("rime.policy", "rime.component_library", "rime.plugin_sources")
@@ -104,7 +104,8 @@ function rime_define_split_libraries(add_plugin_sources)
                     add_values("rime.plugin_names", name)
                     add_plugin_sources(name, true)
                 end
-            else
+            end
+            if external then
                 add_files("plugins/plugins_module.cc")
                 if is_plat("linux") then
                     add_syslinks("dl")

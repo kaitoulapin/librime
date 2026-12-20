@@ -85,6 +85,12 @@ option("modular_plugins")
     set_description("Build selected plugins as separate rime plugin libraries")
 option_end()
 
+option("external_plugins")
+    set_default("auto")
+    set_values("auto", "on", "off")
+    set_description("Load external plugins on Unix independently of the bundled plugin list")
+option_end()
+
 option("asan")
     set_default(false)
     set_description("Enable AddressSanitizer for first-party GCC/Clang targets on Unix")

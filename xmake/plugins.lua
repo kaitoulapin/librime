@@ -36,8 +36,16 @@ if plugin_list ~= "none" then
     end
 end
 
-if modular_plugins and #selected_plugins > 0 and not is_config("library", "shared") then
-    plugin_config_error = "--modular_plugins requires --library=shared"
+local shared = is_config("library", "shared")
+local supports_loader = shared and is_plat("linux", "macosx", "bsd")
+local loader_mode = get_config("external_plugins") or "auto"
+local external_plugins = supports_loader and
+    (loader_mode == "on" or (loader_mode == "auto" and not merged_plugins))
+
+if loader_mode == "on" and not supports_loader then
+    plugin_config_error = "--external_plugins=on requires a Unix shared-library build"
+elseif modular_plugins and #selected_plugins > 0 and not external_plugins then
+    plugin_config_error = "--modular_plugins requires external plugin loading on a Unix shared-library build"
 end
 
 local function add_plugin_sources(name, merged)
@@ -103,5 +111,6 @@ rule_end()
 
 -- The project entry point uses the same validated selection for both build modes.
 function rime_plugin_configuration()
-    return merged_plugins, modular_plugins, selected_plugins, plugin_config_error, add_plugin_sources
+    return merged_plugins, modular_plugins, selected_plugins, plugin_config_error, add_plugin_sources,
+           external_plugins
 end
