@@ -1,0 +1,8 @@
+diff --git a/src/extended_charset_filter.h b/src/extended_charset_filter.h
+--- a/src/extended_charset_filter.h
++++ b/src/extended_charset_filter.h
+@@ -38,3 +38,3 @@ class ExtendedCharsetFilter : public CharsetFilter {
+   // return true to accept, false to reject the tested item
+-  RIME_API static bool FilterText(const string& text,
++  RIME_DLL static bool FilterText(const string& text,
+                                   const string& charset = "",

@@ -4,7 +4,11 @@ set_xmakever("3.1.0")
 add_rules("mode.debug", "mode.release", "mode.releasedbg", "mode.minsizerel")
 
 includes("xmake/options.lua")
-includes("xmake/packages.lua")
+
+includes("xmake/packages.lua", "xmake/plugins.lua")
+
+local merged_plugins, modular_plugins, selected_plugins, plugin_config_error, add_plugin_sources =
+    rime_plugin_configuration()
 
 if is_config("deps", "managed") then
     -- Precompiled archives are built for one CRT; managed mode must compile
@@ -96,11 +100,12 @@ add_configfiles("xmake/build_config.h.in", {
 })
 
 local shared = is_config("library", "shared")
-if has_config("merged_plugins") and has_config("modular_plugins") then
-    raise("rime: --merged_plugins and --modular_plugins are mutually exclusive")
-end
 
 target("rime")
+    add_rules("rime.plugin_sources")
+    if plugin_config_error then
+        add_values("rime.plugin_config_error", plugin_config_error)
+    end
     set_kind(shared and "shared" or "static")
     if shared and is_plat("macosx") then
         on_load(function (target)
@@ -118,32 +123,15 @@ target("rime")
         add_defines("RIME_EXPORTS")
         add_defines("RIME_BUILD_SHARED_LIBS")
     end
-    if has_config("merged_plugins") then
-        add_defines("RIME_EXTRA_MODULES=(lua)(octagram)(predict)")
-        add_defines("LUA_COMPAT_5_3")
-        local plugin_opts = {}
-        local lua_c_opts = {defines = "LUA_BUILD_AS_DLL"}
-        if not is_plat("windows") then
-            -- Third-party plugin sources keep their warnings, but are not
-            -- held to librime's first-party -Werror policy.
-            plugin_opts.cxflags = "-Wno-error=return-type -Wno-error=implicit-fallthrough -Wno-error=format=2 -Wno-error=delete-non-virtual-dtor"
-            lua_c_opts.cflags = "-Wno-format-nonliteral -Wno-implicit-fallthrough"
+    if merged_plugins and #selected_plugins > 0 then
+        local modules = {}
+        for _, name in ipairs(selected_plugins) do
+            add_values("rime.plugin_names", name)
+            table.insert(modules, "(" .. name .. ")")
+            add_plugin_sources(name, true)
         end
-        add_includedirs(
-            "plugins/lua/thirdparty/lua5.4",
-            "plugins/lua/src",
-            "plugins/lua/src/lib",
-            "plugins/octagram/src",
-            "plugins/predict/src")
-        add_files(
-            "plugins/lua/src/*.cc",
-            "plugins/lua/src/lib/*.cc",
-            "plugins/octagram/src/*.cc",
-            "plugins/predict/src/*.cc", plugin_opts)
-        add_files("plugins/lua/src/lib/*.c", plugin_opts)
-        add_files("plugins/lua/thirdparty/lua5.4/*.c",
-            lua_c_opts)
-    elseif shared and has_config("modular_plugins") and is_plat("macosx") then
+        add_defines("RIME_EXTRA_MODULES=" .. table.concat(modules))
+    elseif shared and modular_plugins and #selected_plugins > 0 and is_plat("macosx") then
         -- Register the loader itself; each plugin is loaded from lib/rime-plugins.
         add_defines("RIME_EXTRA_MODULES=(plugins)")
         add_files("plugins/plugins_module.cc")
@@ -429,73 +417,25 @@ Libs.private: %s
     end)
 target_end()
 
-if shared and has_config("modular_plugins") then
-    local plugin_opts = {}
-    local lua_c_opts = {}
-    if is_plat("windows", "mingw") then
-        lua_c_opts.defines = "LUA_BUILD_AS_DLL"
+if shared and modular_plugins then
+    for _, name in ipairs(selected_plugins) do
+        target("rime-" .. name)
+            set_kind("shared")
+            add_rules("rime.policy", "rime.plugin_sources")
+            add_deps("rime")
+            add_values("rime.plugin_names", name)
+            add_plugin_sources(name, false)
+            after_install(function (target)
+                local installdir = target:installdir()
+                local plugindir = path.join(installdir, "lib", get_config("rime_plugins_dir"))
+                os.mkdir(plugindir)
+                for _, file in ipairs(os.files(path.join(installdir, "lib/*" .. target:name() .. "*"))) do
+                    os.cp(file, plugindir)
+                    os.tryrm(file)
+                end
+            end)
+        target_end()
     end
-    if not is_plat("windows") then
-        plugin_opts.cxflags = "-Wno-error=return-type -Wno-error=implicit-fallthrough -Wno-error=format=2 -Wno-error=delete-non-virtual-dtor"
-        lua_c_opts.cflags = "-Wno-format-nonliteral -Wno-implicit-fallthrough"
-    end
-
-    target("rime-lua")
-        set_kind("shared")
-        add_rules("rime.policy")
-        add_deps("rime")
-        add_defines("LUA_COMPAT_5_3")
-        add_includedirs(
-            "plugins/lua/thirdparty/lua5.4",
-            "plugins/lua/src",
-            "plugins/lua/src/lib")
-        add_files("plugins/lua/src/*.cc", "plugins/lua/src/lib/*.cc", plugin_opts)
-        add_files("plugins/lua/src/lib/*.c", plugin_opts)
-        add_files("plugins/lua/thirdparty/lua5.4/*.c", lua_c_opts)
-        after_install(function (target)
-            local installdir = target:installdir()
-            local plugindir = path.join(installdir, "lib", get_config("rime_plugins_dir"))
-            os.mkdir(plugindir)
-            for _, file in ipairs(os.files(path.join(installdir, "lib/*" .. target:name() .. "*"))) do
-                os.cp(file, plugindir)
-                os.tryrm(file)
-            end
-        end)
-    target_end()
-
-    target("rime-octagram")
-        set_kind("shared")
-        add_rules("rime.policy")
-        add_deps("rime")
-        add_includedirs("plugins/octagram/src")
-        add_files("plugins/octagram/src/*.cc", plugin_opts)
-        after_install(function (target)
-            local installdir = target:installdir()
-            local plugindir = path.join(installdir, "lib", get_config("rime_plugins_dir"))
-            os.mkdir(plugindir)
-            for _, file in ipairs(os.files(path.join(installdir, "lib/*" .. target:name() .. "*"))) do
-                os.cp(file, plugindir)
-                os.tryrm(file)
-            end
-        end)
-    target_end()
-
-    target("rime-predict")
-        set_kind("shared")
-        add_rules("rime.policy")
-        add_deps("rime")
-        add_includedirs("plugins/predict/src")
-        add_files("plugins/predict/src/*.cc", plugin_opts)
-        after_install(function (target)
-            local installdir = target:installdir()
-            local plugindir = path.join(installdir, "lib", get_config("rime_plugins_dir"))
-            os.mkdir(plugindir)
-            for _, file in ipairs(os.files(path.join(installdir, "lib/*" .. target:name() .. "*"))) do
-                os.cp(file, plugindir)
-                os.tryrm(file)
-            end
-        end)
-    target_end()
 end
 
 if shared and has_config("tools") then

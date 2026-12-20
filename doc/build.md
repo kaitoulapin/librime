@@ -63,14 +63,40 @@ mode pass their directory explicitly when running tests, for example
 | `--timestamp=y\|n` | `y` | Timestamp in generated schema artifacts. |
 | `--data=y\|n` | `n` | Install `data/preset/*.yaml` when that optional data directory is present. |
 | `--private_headers=y\|n` | `n` | Install private plugin headers as well. |
-| `--merged_plugins=y\|n` | `n` | Compile pinned Lua, Octagram and Predict sources under `plugins/` into `rime`; used for the Windows MSVC bundles. |
-| `--modular_plugins=y\|n` | `n` | Build Lua, Octagram and Predict as separate plugin libraries under `lib/rime-plugins`; used for macOS releases. |
+| `--plugins=LIST` | `lua,octagram,predict` | Select plugins for either build mode, or use `none`. |
+| `--merged_plugins=y\|n` | `n` | Compile selected plugin sources under `plugins/` into `rime`; used for the Windows MSVC bundles. |
+| `--modular_plugins=y\|n` | `n` | Build selected plugins as separate libraries under `lib/rime-plugins`; used for macOS releases. |
 | `--asan=y\|n` | `n` | AddressSanitizer for first-party GCC/Clang targets on Unix. |
 | `--rime_data_dir=NAME`, `--rime_plugins_dir=NAME` | `rime-data`, `rime-plugins` | Runtime directory names compiled into the library and metadata. |
 
 There is no environment-variable compatibility layer for the old CMake and
 batch options. In particular `BUILD_STATIC` (static dependencies) and
 `BUILD_SHARED_LIBS` (library kind) are separate choices here.
+
+### Selecting plugins
+
+`--plugins` selects the plugins for either build mode. The default list is
+`lua,octagram,predict`; without a build mode enabled, the default build is
+still core-only. `--plugins=none` explicitly selects no plugins.
+
+For example, after preparing the default plugin sources as described below:
+
+```sh
+git clone https://github.com/rime/librime-charcode.git plugins/charcode
+git -C plugins/charcode checkout 55e7f563e999802d41a13ba02657c1be4b2011b4
+git -C plugins/charcode apply ../../xmake/patches/charcode-cxx-export.patch
+xmake f --plugins=lua,octagram,predict,charcode --merged_plugins=y
+xmake build rime
+```
+
+The patch uses a C++ export annotation for Charcode's static member function
+instead of the C linkage macro, which MSVC rejects. Charcode enables Boost.Asio and Boost.Locale in managed mode. In system
+mode, provide the Asio headers and Boost.Locale for the same toolchain
+and architecture. Use
+`--modular_plugins=y` instead of `--merged_plugins=y` to build separate
+libraries. Only explicitly supported plugin names can be selected; there's
+no automatic scanning of arbitrary plugin directories.
+
 
 For Windows MSVC bundles, CI materializes the plugin sources with
 `action-install-plugins-windows.bat` and then checks out fixed revisions:
@@ -120,16 +146,11 @@ be removed:
   combinations and release packaging still need equivalent lanes. The
   system-dependency mode has been exercised locally on Windows x64 MSVC and
   in the hosted MinGW lane.
-- Add the native plugin declaration/SDK described in the migration plan and
-  port the external plugins used by releases. Until then the CMake build stays
-  authoritative for plugin bundles outside Windows. The old top-level `plugins` variables are
-  not read by Xmake. Windows MSVC, Clang and MinGW now compile pinned Lua,
-  Octagram and Predict sources into librime; the merged-plugin switch is not
-  a general external plugin SDK. A Windows probe that linked the sample as a separate DLL
-  against `rime.dll` failed on unexported private C++ symbols such as
-  `rime::UniqueTranslation`; the plugin boundary needs an explicit exported
-  interface rather than a mechanical translation of the CMake object-library
-  rule.
+- The Xmake plugin list supports Lua, Octagram, Predict and Charcode; the
+  old top-level `RIME_PLUGINS` setting is not read by Xmake. This isn't a
+  general plugin SDK: arbitrary third-party plugins need a build integration.
+  On Windows, use merged plugins; the runtime loader hasn't implemented DLL
+  lookup and the private C++ interface is not fully exported.
 - Add separate `rime-dict`/`rime-gears`/`rime-levers` products and the sample
   plugin, then switch CI, Docker and release packaging. They still use the
   legacy build on this branch.

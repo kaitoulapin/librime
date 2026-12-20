@@ -10,10 +10,6 @@ if is_config("deps", "managed") then
         -- runners, where a usable system Python is already available.
         add_requires("python 3.12.10", {system = true, kind = "binary"})
     end
-    add_requires("boost 1.92.0", {
-        configs = {shared = false, cmake = true,
-                   regex = true, uuid = true, filesystem = true},
-    })
     add_requires("leveldb 1.23", {configs = {shared = false}})
     add_requires("yaml-cpp 0.9.0", {configs = {shared = false}})
     add_requires("marisa v0.3.1", {configs = {shared = false}})

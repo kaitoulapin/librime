@@ -60,14 +60,19 @@ option("private_headers")
     set_description("Install headers used by externally built Rime plugins")
 option_end()
 
+option("plugins")
+    set_default("lua,octagram,predict")
+    set_description("Comma-separated plugins for merged or modular builds (or none)")
+option_end()
+
 option("merged_plugins")
     set_default(false)
-    set_description("Compile pinned Lua, Octagram and Predict sources into librime")
+    set_description("Compile selected plugin sources into librime")
 option_end()
 
 option("modular_plugins")
     set_default(false)
-    set_description("Build pinned Lua, Octagram and Predict as separate rime plugin libraries")
+    set_description("Build selected plugins as separate rime plugin libraries")
 option_end()
 
 option("asan")
