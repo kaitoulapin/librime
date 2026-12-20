@@ -218,8 +218,12 @@ be removed:
   general plugin SDK: arbitrary third-party plugins need a build integration.
   On Windows, use merged plugins; the runtime loader hasn't implemented DLL
   lookup and the private C++ interface is not fully exported.
-- Switch Docker and release packaging to Xmake. Docker and the
-  [release-only build](../.github/workflows/legacy-release.yml) still use
+- The Debian 13 Docker build (`docker build -t librime .`) uses Xmake 3.1.3
+  with Debian system libraries. It builds all four merged plugins, runs the
+  tests, and checks the installed SDK and plugin registration. This build
+  image is not a release target.
+- Switch release packaging to Xmake. The
+  [release-only build](../.github/workflows/legacy-release.yml) still uses
   CMake. A release run selects those legacy platform producers instead of
   running both platform matrices; its archive formats are unchanged.
 - Export transitive static-link requirements through the installed CMake

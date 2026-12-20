@@ -8,9 +8,7 @@ jobs:
     strategy:
       fail-fast: false
     steps:
-    - name: Checkout last commit
-      uses: actions/checkout@v7
-      with:
-        submodules: true
-    - name: Build with plugins
-      run: docker build -t librime .
+      - name: Checkout last commit
+        uses: actions/checkout@v7
+      - name: Build and test Xmake image with four plugins
+        run: docker build --progress=plain -t librime .
