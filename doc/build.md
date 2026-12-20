@@ -160,6 +160,23 @@ separate `rime-deps` archive with installed headers, libraries, tools and
 OpenCC data. Tests and the extra console or benchmark executables are not
 installed.
 
+### Check an installed SDK
+
+With managed dependencies, a static install includes its required archives
+under `lib/rime-deps`. Both `Rime::Rime` and `pkg-config rime` supply the
+static link order from that install prefix. In system dependency mode, the
+SDK continues to refer to the configured system libraries instead of
+bundling copies. On MSVC, the static imported target carries the runtime
+selected for its archives.
+
+The same small consumer checks both shared and static installs:
+
+```sh
+cmake -S test/installed-sdk -B build/sdk-smoke -DCMAKE_PREFIX_PATH=/path/to/rime-install
+cmake --build build/sdk-smoke --config Release
+ctest --test-dir build/sdk-smoke -C Release --output-on-failure
+```
+
 ## Migration status
 
 This branch is being migrated incrementally. The native Xmake graph currently

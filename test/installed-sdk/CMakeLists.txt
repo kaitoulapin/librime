@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.20)
+project(librime_installed_sdk_smoke LANGUAGES CXX)
+find_package(Rime CONFIG REQUIRED)
+add_executable(rime_installed_sdk_smoke smoke.cc)
+target_link_libraries(rime_installed_sdk_smoke PRIVATE Rime::Rime)
+enable_testing()
+add_test(NAME installed_sdk COMMAND rime_installed_sdk_smoke)
