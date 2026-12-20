@@ -237,7 +237,7 @@ target("rime")
         end
         if target:is_plat("macosx") and is_config("deps", "managed") then
             -- Ship the dictionaries from the same OpenCC package we linked.
-            local dictdir = target:pkg("opencc"):installdir("share", "opencc")
+            local dictdir = path.join(target:pkg("opencc"):installdir(), "share", "opencc")
             assert(os.isfile(path.join(dictdir, "t2s.json")),
                 "Managed OpenCC has no installed dictionaries")
             local dest = path.join(installdir, "share", "opencc")
