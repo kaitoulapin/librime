@@ -75,7 +75,7 @@ jobs:
         env:
           MACOSX_DEPLOYMENT_TARGET: '11.0'
         run: |
-          xmake f -m release -a arm64 --modular_plugins=y -y
+          xmake f -m release -a arm64 --toolchain=clang --modular_plugins=y -y
           xmake build -j 4
           xmake test -v
           xmake install -o dist-arm64 -y
@@ -83,7 +83,7 @@ jobs:
         env:
           MACOSX_DEPLOYMENT_TARGET: '10.15'
         run: |
-          xmake f -m release -a x86_64 --modular_plugins=y -y
+          xmake f -m release -a x86_64 --toolchain=clang --modular_plugins=y -y
           xmake build -j 4
           xmake install -o dist-x86_64 -y
       - name: Create distributable

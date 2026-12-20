@@ -399,7 +399,10 @@ target_end()
 
 if shared and has_config("modular_plugins") then
     local plugin_opts = {}
-    local lua_c_opts = {defines = "LUA_BUILD_AS_DLL"}
+    local lua_c_opts = {}
+    if is_plat("windows", "mingw") then
+        lua_c_opts.defines = "LUA_BUILD_AS_DLL"
+    end
     if not is_plat("windows") then
         plugin_opts.cxflags = "-Wno-error"
         lua_c_opts.cflags = "-Wno-format-nonliteral"
