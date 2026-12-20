@@ -599,8 +599,12 @@ if shared and has_config("tests") then
         if is_plat("bsd") then
             -- The tests create threads directly; librime's private link is not enough.
             add_syslinks("pthread")
-            -- Allow libc++ RTTI for test-defined objects to unify with librime.
-            add_ldflags("-Wl,--export-dynamic")
+            -- libcxxrt matches RTTI by address across the executable and DSO.
+            -- Export-dynamic cannot export types hidden by Xmake's release rule.
+            if is_mode("release", "minsizerel") then
+                set_symbols("none")
+            end
+            add_ldflags("-Wl,--export-dynamic", {force = true})
         end
         if is_config("deps", "managed") then
             add_packages("gtest", "opencc")
