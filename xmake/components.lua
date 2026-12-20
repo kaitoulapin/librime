@@ -71,12 +71,14 @@ function rime_define_split_libraries(add_plugin_sources)
                     add_links(package, {public = true})
                 end
             end
-            if component.name == "rime-gears" and is_plat("macosx") and is_config("deps", "managed") then
+            if component.name == "rime-gears" and is_config("deps", "managed") then
                 after_install(function (target)
                     local dictdir = path.join(target:pkg("opencc"):installdir(), "share", "opencc")
                     assert(os.isfile(path.join(dictdir, "t2s.json")),
                         "Managed OpenCC has no installed dictionaries")
-                    local dest = path.join(target:installdir(), "share", "opencc")
+                    local datadir = target:is_plat("macosx") and "share" or
+                        path.join("share", get_config("rime_data_dir"))
+                    local dest = path.join(target:installdir(), datadir, "opencc")
                     os.mkdir(dest)
                     os.cp(path.join(dictdir, "*"), dest)
                 end)

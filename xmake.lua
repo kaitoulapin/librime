@@ -268,12 +268,14 @@ target("rime")
                 os.rm(pdb)
             end
         end
-        if target:is_plat("macosx") and is_config("deps", "managed") and not has_config("separate_libs") then
+        if target:pkg("opencc") and is_config("deps", "managed") and not has_config("separate_libs") then
             -- Ship the dictionaries from the same OpenCC package we linked.
             local dictdir = path.join(target:pkg("opencc"):installdir(), "share", "opencc")
             assert(os.isfile(path.join(dictdir, "t2s.json")),
                 "Managed OpenCC has no installed dictionaries")
-            local dest = path.join(installdir, "share", "opencc")
+            local datadir = target:is_plat("macosx") and "share" or
+                path.join("share", get_config("rime_data_dir"))
+            local dest = path.join(installdir, datadir, "opencc")
             os.mkdir(dest)
             os.cp(path.join(dictdir, "*"), dest)
         end
