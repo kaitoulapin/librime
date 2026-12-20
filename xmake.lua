@@ -64,13 +64,20 @@ rule("rime.policy")
                 "-Werror=implicit-fallthrough", "-Werror=format=2",
                 "-Werror=delete-non-virtual-dtor")
         end
-        if has_config("asan") then
+        local asan = has_config("asan")
+        local ubsan = has_config("ubsan")
+        if asan or ubsan then
             if target:is_plat("windows") or not target:has_tool("cc", "gcc", "clang") then
-                raise("rime: --asan requires first-party GCC or Clang targets on Unix")
+                raise("rime: --asan and --ubsan require GCC or Clang targets on Unix")
             end
-            target:add("cxflags", "-fsanitize=address", "-fno-omit-frame-pointer")
-            target:add("ldflags", "-fsanitize=address")
-            target:add("shflags", "-fsanitize=address")
+            local checks = asan and (ubsan and "address,undefined" or "address") or "undefined"
+            local flag = "-fsanitize=" .. checks
+            target:add("cxflags", flag, "-fno-omit-frame-pointer")
+            target:add("ldflags", flag)
+            target:add("shflags", flag)
+            if ubsan then
+                target:add("cxflags", "-fno-sanitize-recover=undefined")
+            end
         end
         if target:is_plat("macosx") then
             local min_version = target:is_arch("arm64") and "11.0" or "10.15"

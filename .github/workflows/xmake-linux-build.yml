@@ -25,7 +25,7 @@ jobs:
           - { name: linux-arm64-gcc, os: ubuntu-26.04-arm, flags: "--toolchain=gcc", mode: release, cc: gcc, cxx: g++ }
           - { name: linux-arm64-clang, os: ubuntu-26.04-arm, flags: "--toolchain=clang", mode: release, cc: clang, cxx: clang++ }
           - { name: linux-x64-gcc-debug, os: ubuntu-latest, flags: "--toolchain=gcc", mode: debug, cc: gcc, cxx: g++ }
-          - { name: linux-x64-clang-asan, os: ubuntu-latest, flags: "--toolchain=clang --asan=y", mode: debug, cc: clang, cxx: clang++ }
+          - { name: linux-x64-clang-sanitizers, os: ubuntu-latest, flags: "--toolchain=clang --asan=y --ubsan=y", mode: debug, cc: clang, cxx: clang++, sanitizers: true }
           - { name: linux-x64-gcc-split, os: ubuntu-latest, flags: "--toolchain=gcc --separate_libs=y", mode: release, cc: gcc, cxx: g++, installed_sdk: true }
           - { name: linux-x64-gcc-static, os: ubuntu-latest, flags: "--toolchain=gcc --library=static --tests=n", mode: release, cc: gcc, cxx: g++, installed_sdk: true, static: true }
     steps:
@@ -45,7 +45,15 @@ jobs:
           xmake build -j 4
           xmake install -o dist -y
       - name: Run tests
-        if: ${{ !matrix.static }}
+        if: ${{ !matrix.static && !matrix.sanitizers }}
+        run: xmake test -v
+      - name: Run tests with ASan, LSan and UBSan
+        if: ${{ matrix.sanitizers }}
+        env:
+          # Linux ASan already contains the LeakSanitizer runtime.
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          LSAN_OPTIONS: exitcode=23
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
         run: xmake test -v
       - name: Test relocated installed SDK
         if: ${{ matrix.installed_sdk || matrix.name == 'linux-x64-gcc' }}

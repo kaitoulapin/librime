@@ -69,8 +69,14 @@ mode pass their directory explicitly when running tests, for example
 | `--merged_plugins=y\|n` | `n` | Compile selected plugin sources under `plugins/` into `rime`; used for the Windows MSVC bundles. |
 | `--modular_plugins=y\|n` | `n` | Build selected plugins as separate libraries under `lib/rime-plugins`; used for macOS releases. |
 | `--external_plugins=auto\|on\|off` | `auto` | Load plugins next to Unix shared libraries. Auto enables the loader for non-merged builds, even when no plugins are bundled. |
-| `--asan=y\|n` | `n` | AddressSanitizer for first-party GCC/Clang targets on Unix. |
+| `--asan=y\|n` | `n` | AddressSanitizer for first-party GCC/Clang targets on Unix. On Linux it also provides LeakSanitizer. |
+| `--ubsan=y\|n` | `n` | UndefinedBehaviorSanitizer for first-party GCC/Clang targets on Unix. Reports fail the test instead of recovering. |
 | `--rime_data_dir=NAME`, `--rime_plugins_dir=NAME` | `rime-data`, `rime-plugins` | Runtime directory names compiled into the library and metadata. |
+
+
+UBSan's virtual-table checks require a LevelDB built with RTTI. Managed mode
+uses the repo's RTTI-enabled recipe only for UBSan; system mode requires an
+RTTI-enabled LevelDB from the configured dependency prefix.
 
 There is no environment-variable compatibility layer for the old CMake and
 batch options. In particular `BUILD_STATIC` (static dependencies) and
@@ -193,8 +199,8 @@ be removed:
   MSVC, Windows x64/arm64 Clang, and Windows MinGW UCRT64. Windows x64 Clang
   also passes after the workflow installs a checksum-pinned LLVM 22.1.8,
   since the hosted image's LLVM 20 is rejected by its Visual Studio 2026 STL.
-  Linux x64 GCC Debug and Linux x64 Clang AddressSanitizer Debug are also
-  gated. macOS universal artifacts, Windows Debug, the remaining sanitizer
+  Linux x64 GCC Debug and Linux x64 Clang Debug with ASan, LSan and UBSan
+  are also gated. macOS universal artifacts, Windows Debug, the remaining sanitizer
   combinations and release packaging still need equivalent lanes. The
   system-dependency mode has been exercised locally on Windows x64 MSVC and
   in the hosted MinGW lane.

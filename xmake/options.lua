@@ -96,6 +96,11 @@ option("asan")
     set_description("Enable AddressSanitizer for first-party GCC/Clang targets on Unix")
 option_end()
 
+option("ubsan")
+    set_default(false)
+    set_description("Enable non-recovering UndefinedBehaviorSanitizer for first-party GCC/Clang targets on Unix")
+option_end()
+
 option("rime_data_dir")
     set_default("rime-data")
     set_description("Installed Rime data directory name")
