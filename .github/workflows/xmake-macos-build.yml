@@ -52,13 +52,13 @@ jobs:
         with:
           path: ${{ runner.temp }}/xmake-packages-arm64
           key: >-
-            macos-xmake-packages-v1-arm64-${{ env.ARM64_DEPLOYMENT_TARGET }}-${{ env.XMAKE_VERSION }}-${{ steps.cache-layout.outputs.toolchain }}-${{ hashFiles('xmake.lua', 'xmake/options.lua', 'xmake/packages.lua', 'xmake/packages/**', 'xmake/plugins.lua') }}
+            macos-xmake-packages-v1-arm64-${{ env.ARM64_DEPLOYMENT_TARGET }}-${{ env.XMAKE_VERSION }}-${{ steps.cache-layout.outputs.toolchain }}-${{ hashFiles('xmake.lua', 'xmake/options.lua', 'xmake/packages.lua', 'xmake/packages/**', 'xmake/plugins/build.lua') }}
       - name: Cache the Intel Xmake packages
         uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/xmake-packages-x86_64
           key: >-
-            macos-xmake-packages-v1-x86_64-${{ env.X86_64_DEPLOYMENT_TARGET }}-${{ env.XMAKE_VERSION }}-${{ steps.cache-layout.outputs.toolchain }}-${{ hashFiles('xmake.lua', 'xmake/options.lua', 'xmake/packages.lua', 'xmake/packages/**', 'xmake/plugins.lua') }}
+            macos-xmake-packages-v1-x86_64-${{ env.X86_64_DEPLOYMENT_TARGET }}-${{ env.XMAKE_VERSION }}-${{ steps.cache-layout.outputs.toolchain }}-${{ hashFiles('xmake.lua', 'xmake/options.lua', 'xmake/packages.lua', 'xmake/packages/**', 'xmake/plugins/build.lua') }}
       - name: Configure build metadata
         run: echo "git_ref_name=$(git describe --always)" >> "$GITHUB_ENV"
       - name: Build and test the ARM64 slice

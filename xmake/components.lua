@@ -70,7 +70,7 @@ function rime_define_split_libraries(add_plugin_sources)
             end
             if component.name == "rime-gears" and is_config("deps", "managed") then
                 after_install(function (target)
-                    local paths = import("install-paths", {rootdir = path.join(os.projectdir(), "xmake")})
+                    local paths = import("install.paths", {rootdir = path.join(os.projectdir(), "xmake")})
                     paths.opencc(target)
                 end)
             end

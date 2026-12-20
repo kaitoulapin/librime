@@ -17,7 +17,7 @@ local function _has_sources(root, spec)
 end
 
 function specification(projectdir, name)
-    local recipe = import("plugin-specs." .. name, {rootdir = path.join(projectdir, "xmake")})
+    local recipe = import("plugins.specs." .. name, {rootdir = path.join(projectdir, "xmake")})
     return recipe.specification()
 end
 

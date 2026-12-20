@@ -129,7 +129,7 @@ xmake build rime
 ```
 
 Xmake, CI and Docker use the repository and commit pins in
-[`xmake/plugin-specs/`](../xmake/plugin-specs/), including the
+[`xmake/plugins/specs/`](../xmake/plugins/specs/), including the
 separate Lua 5.4 source tree. Managed checkouts are reused under
 `.xmake/rime-plugins/`; changing a pin or a patch creates a new cache entry.
 A complete local checkout at `plugins/<name>` takes precedence and is not

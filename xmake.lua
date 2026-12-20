@@ -3,11 +3,11 @@ set_xmakever("3.1.0")
 
 add_rules("mode.debug", "mode.release", "mode.releasedbg", "mode.minsizerel")
 
-includes("xmake/plugin-manifest.lua", "xmake/options.lua", "xmake/install-layout.lua")
+includes("xmake/plugins/selection.lua", "xmake/options.lua", "xmake/install/layout.lua")
 add_rules("rime.install_layout")
 
-includes("xmake/packages.lua", "xmake/plugins.lua", "xmake/components.lua", "xmake/sample.lua")
-includes("xmake/sdk-install.lua")
+includes("xmake/packages.lua", "xmake/plugins/build.lua", "xmake/components.lua", "xmake/sample.lua")
+includes("xmake/install/sdk.lua")
 
 local merged_plugins, modular_plugins, selected_plugins, plugin_config_error, add_plugin_sources,
       external_plugins = rime_plugin_configuration()
@@ -86,7 +86,7 @@ rule("rime.policy")
             target:add("cxflags", "-mmacosx-version-min=" .. min_version)
             target:add("shflags", "-mmacosx-version-min=" .. min_version)
             target:add("ldflags", "-mmacosx-version-min=" .. min_version)
-            local paths = import("install-paths", {rootdir = path.join(os.projectdir(), "xmake")})
+            local paths = import("install.paths", {rootdir = path.join(os.projectdir(), "xmake")})
             local layout = paths.layout()
             local from = layout.libdir
             if target:kind() == "binary" then
@@ -274,14 +274,14 @@ if shared and modular_plugins then
             end
             if is_plat("linux", "bsd") then
                 on_config(function (target)
-                    local paths = import("install-paths", {rootdir = path.join(os.projectdir(), "xmake")})
+                    local paths = import("install.paths", {rootdir = path.join(os.projectdir(), "xmake")})
                     local layout = paths.layout()
                     target:add("rpathdirs", paths.rpath("$ORIGIN", layout.plugindir, layout.libdir))
                 end)
             end
             add_plugin_sources(name, false)
             after_install(function (target)
-                local paths = import("install-paths", {rootdir = path.join(os.projectdir(), "xmake")})
+                local paths = import("install.paths", {rootdir = path.join(os.projectdir(), "xmake")})
                 local layout = paths.layout()
                 local plugindir = target:installdir(layout.plugindir)
                 os.mkdir(plugindir)

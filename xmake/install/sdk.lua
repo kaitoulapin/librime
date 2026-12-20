@@ -4,7 +4,7 @@ rule("rime.install_sdk")
     after_install(function (target)
         local installdir = target:installdir()
         local projectdir = os.projectdir()
-        local paths = import("install-paths", {rootdir = path.join(os.projectdir(), "xmake")})
+        local paths = import("install.paths", {rootdir = path.join(os.projectdir(), "xmake")})
         local layout = paths.layout()
         local includedir = target:includedir()
         os.mkdir(includedir)
@@ -38,7 +38,7 @@ rule("rime.install_sdk")
         local cmake_include = "${_rime_prefix}/" .. layout.includedir
         local static_sdk
         if target:kind() == "static" then
-            local sdk = import("static-sdk", {rootdir = path.join(projectdir, "xmake")})
+            local sdk = import("install.static-sdk", {rootdir = path.join(projectdir, "xmake")})
             static_sdk = sdk.install(target)
         end
         local cmake = {

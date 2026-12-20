@@ -57,7 +57,7 @@ rule("rime.plugin_sources")
         end
         local projectdir = os.projectdir()
         local modules = path.join(projectdir, "xmake")
-        local sources = import("plugin-checkout", {rootdir = modules})
+        local sources = import("plugins.checkout", {rootdir = modules})
         local opts, lua_opts = {}, {}
         if not target:is_plat("windows") then
             -- Keep third-party warnings without promoting them to first-party errors.
@@ -103,8 +103,8 @@ task("rime_plugin_sources")
         import("core.base.option")
         local projectdir = os.projectdir()
         local modules = path.join(projectdir, "xmake")
-        local registry = import("plugin-manifest", {rootdir = modules})
-        local sources = import("plugin-checkout", {rootdir = modules})
+        local registry = import("plugins.selection", {rootdir = modules})
+        local sources = import("plugins.checkout", {rootdir = modules})
         local selected, _, err = registry.rime_parse_plugins(option.get("plugins") or registry.rime_default_plugins())
         if err then
             raise("rime: " .. err)
