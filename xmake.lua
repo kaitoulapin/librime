@@ -599,6 +599,8 @@ if shared and has_config("tests") then
         if is_plat("bsd") then
             -- The tests create threads directly; librime's private link is not enough.
             add_syslinks("pthread")
+            -- Allow libc++ RTTI for test-defined objects to unify with librime.
+            add_ldflags("-Wl,--export-dynamic")
         end
         if is_config("deps", "managed") then
             add_packages("gtest", "opencc")

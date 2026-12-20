@@ -70,7 +70,15 @@ jobs:
               --includedirs=/usr/local/include/utf8cpp \
               --opencc_dict_dir=/usr/local/share/opencc
             xmake build -j 4
-            xmake test -v
+            test_status=0
+            xmake test -v || test_status=$?
+            if [ "$test_status" -ne 0 ]; then
+              ldd build/test/rime_test || true
+              for binary in build/test/rime_test build/bsd/x86_64/release/librime.so; do
+                readelf -d "$binary" | grep -E 'NEEDED|SONAME|RPATH|RUNPATH' || true
+                readelf --dyn-syms --wide "$binary" | grep -E 'ShadowCandidate|DeploymentTask' || true
+              done
+            fi
             xmake install -o dist -y
 
             # Check the installed SDK and tool from a different path.
@@ -81,3 +89,4 @@ jobs:
             cmake -S test/installed-sdk -B build/consumer-freebsd -DCMAKE_PREFIX_PATH="$sdk"
             cmake --build build/consumer-freebsd
             ctest --test-dir build/consumer-freebsd --output-on-failure
+            exit "$test_status"
