@@ -80,39 +80,19 @@ jobs:
           xmake build -j 4
           xmake test -v
           xmake install -o dist-arm64 -y
-      - name: Build x86_64 slice for universal packaging
-        env:
-          MACOSX_DEPLOYMENT_TARGET: '10.15'
-          XMAKE_GLOBALDIR: ${{ runner.temp }}/xmake-x86_64
-        run: |
-          xmake f -m release -a x86_64 --toolchain=clang --modular_plugins=y -y
-          xmake build -j 4
-          xmake install -o dist-x86_64 -y
       - name: Create distributable
         if: matrix.create-distributable
         run: |
-          rm -rf dist
-          cp -R dist-arm64 dist
-          find dist-arm64/bin dist-arm64/lib -type f | while IFS= read -r arm; do
-            rel="${arm#dist-arm64/}"
-            x86="dist-x86_64/$rel"
-            if [ ! -f "$x86" ]; then continue; fi
-            case "$rel" in
-              lib/pkgconfig/*|*/include/*) continue ;;
-            esac
-            lipo -create "$arm" "$x86" -output "dist/$rel.universal"
-            mv "dist/$rel.universal" "dist/$rel"
-          done
           if [ ! -f version-info.txt ]; then
             {
               echo "RIME_PLUGINS="
               echo "librime $(git describe --always)"
             } > version-info.txt
           fi
-          tar -cjvf "rime-${git_ref_name}-macOS-universal.tar.bz2" dist version-info.txt
+          tar -cjvf "rime-${git_ref_name}-macOS-arm64.tar.bz2" dist-arm64 version-info.txt
       - name: Upload artifact
         if: matrix.create-distributable
         uses: actions/upload-artifact@v7
         with:
-          name: artifact-macOS-universal
-          path: rime-${{ env.git_ref_name }}-macOS-universal.tar.bz2
+          name: artifact-macOS-arm64
+          path: rime-${{ env.git_ref_name }}-macOS-arm64.tar.bz2
