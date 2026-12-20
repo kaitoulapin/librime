@@ -74,6 +74,7 @@ jobs:
       - name: Build and test arm64 with modular plugins
         env:
           MACOSX_DEPLOYMENT_TARGET: '11.0'
+          XMAKE_GLOBALDIR: ${{ runner.temp }}/xmake-arm64
         run: |
           xmake f -m release -a arm64 --toolchain=clang --modular_plugins=y -y
           xmake build -j 4
@@ -82,6 +83,7 @@ jobs:
       - name: Build x86_64 slice for universal packaging
         env:
           MACOSX_DEPLOYMENT_TARGET: '10.15'
+          XMAKE_GLOBALDIR: ${{ runner.temp }}/xmake-x86_64
         run: |
           xmake f -m release -a x86_64 --toolchain=clang --modular_plugins=y -y
           xmake build -j 4
