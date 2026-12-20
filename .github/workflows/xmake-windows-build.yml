@@ -119,6 +119,26 @@ jobs:
         run: xmake test -v
       - name: Install SDK
         run: xmake install -o dist -y
+      - name: Stage dependency SDK
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'rime-deps'
+          if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+          foreach ($part in @('bin', 'include', 'lib', 'share')) {
+            New-Item -ItemType Directory -Force (Join-Path $stage $part) | Out-Null
+          }
+          $root = Join-Path $HOME '.xmake\packages'
+          $names = @('boost', 'leveldb', 'yaml-cpp', 'marisa', 'opencc', 'snappy',
+                     'rapidjson', 'tclap', 'darts', 'gtest', 'utfcpp')
+          foreach ($name in $names) {
+            $package = Join-Path $root "$($name.Substring(0, 1))\$name"
+            if (-not (Test-Path $package)) { continue }
+            foreach ($dir in Get-ChildItem $package -Recurse -Directory -Depth 2 |
+                Where-Object { $_.Name -in @('bin', 'include', 'lib', 'share') }) {
+              $dest = Join-Path $stage $dir.Name
+              Copy-Item -Path (Join-Path $dir.FullName '*') -Destination $dest -Recurse -Force
+            }
+          }
       - name: Create distributable
         shell: pwsh
         run: |
@@ -129,11 +149,23 @@ jobs:
           $archive = "rime-${env:git_ref_name}-Windows-${{ matrix.compiler }}-${{ matrix.arch }}.7z"
           7z a $archive dist version-info.txt
           "archive=$archive" >> $env:GITHUB_ENV
+          $depsStage = Join-Path $env:RUNNER_TEMP 'rime-deps'
+          $depsArchive = "rime-deps-${env:git_ref_name}-Windows-${{ matrix.compiler }}-${{ matrix.arch }}.7z"
+          $depsArchivePath = Join-Path (Get-Location) $depsArchive
+          Push-Location $depsStage
+          try {
+            7z a $depsArchivePath bin include lib share | Out-Null
+          } finally {
+            Pop-Location
+          }
+          "deps_archive=$depsArchive" >> $env:GITHUB_ENV
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
           name: artifact-Windows-${{ matrix.compiler }}-${{ matrix.arch }}
-          path: ${{ env.archive }}
+          path: |
+            ${{ env.archive }}
+            ${{ env.deps_archive }}
 
   build-mingw:
     name: Windows-MinGW-UCRT64
@@ -212,6 +244,17 @@ jobs:
           xmake build -j 4
           xmake install -o dist -y
           xmake test -v
+      - name: Bundle MinGW runtime DLLs
+        run: |
+          {
+            for binary in dist/bin/*.exe dist/bin/librime.dll; do
+              if [ -f "$binary" ]; then ldd "$binary"; fi
+            done
+          } | awk '$3 ~ /^\/ucrt64\// { print $3 }' | sort -u |
+          while IFS= read -r dll; do
+            cp -v "$dll" dist/bin/
+          done
+          ls -1 dist/bin/*.dll
       - name: Create distributable
         run: |
           if [ ! -f version-info.txt ]; then

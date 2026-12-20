@@ -207,10 +207,10 @@ target("rime")
             end
         end
         os.tryrm(path.join(installdir, "include/include"))
-        if (is_plat("windows") or is_plat("mingw")) and target:kind() == "shared" then
+        if is_plat("windows") and target:kind() == "shared" then
             local libdir = path.join(installdir, "lib")
             os.mkdir(libdir)
-            for _, name in ipairs({"rime.dll", "librime.dll", "rime.pdb", "librime.pdb"}) do
+            for _, name in ipairs({"rime.dll", "rime.pdb"}) do
                 local installed = path.join(installdir, "bin", name)
                 if os.isfile(installed) then
                     os.cp(installed, libdir)
@@ -234,13 +234,38 @@ Description: Rime Input Method Engine
 Version: %s
 Cflags: -I${includedir}
 Libs: -L${libdir} -lrime
+Libs.private: %s
 ]]
         local version = (io.readfile(path.join(projectdir, "VERSION")):gsub("%s+", ""))
         if not is_plat("windows") then
+            local private_flags = {}
+            local seen = {}
+            local function add_library(name)
+                if type(name) == "string" and name ~= "" and not seen[name] then
+                    seen[name] = true
+                    table.insert(private_flags, "-l" .. name)
+                end
+            end
+            -- Static archives must follow their dependents on link command lines.
+            local links = target:get("links") or {}
+            for _, name in ipairs({"leveldb", "snappy", "marisa", "opencc", "darts", "yaml-cpp"}) do
+                if table.contains(links, name) then
+                    add_library(name)
+                end
+            end
+            for _, name in ipairs(links) do
+                if type(name) == "string" and not name:match("[/\\]") then
+                    add_library(name)
+                end
+            end
+            for _, name in ipairs(target:get("syslinks") or {}) do
+                add_library(name)
+            end
             os.mkdir(path.join(installdir, "lib/pkgconfig"))
             io.writefile(path.join(installdir, "lib/pkgconfig/rime.pc"),
                 string.format(pc, get_config("rime_data_dir"),
-                    get_config("rime_plugins_dir"), version))
+                    get_config("rime_plugins_dir"), version,
+                    table.concat(private_flags, " ")))
         end
         if has_config("data") then
             local datadir = path.join(installdir, "share", get_config("rime_data_dir"))
