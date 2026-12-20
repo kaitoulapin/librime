@@ -26,6 +26,8 @@ jobs:
           - { name: linux-arm64-clang, os: ubuntu-26.04-arm, flags: "--toolchain=clang", mode: release, cc: clang, cxx: clang++ }
           - { name: linux-x64-gcc-debug, os: ubuntu-latest, flags: "--toolchain=gcc", mode: debug, cc: gcc, cxx: g++ }
           - { name: linux-x64-clang-asan, os: ubuntu-latest, flags: "--toolchain=clang --asan=y", mode: debug, cc: clang, cxx: clang++ }
+          - { name: linux-x64-gcc-split, os: ubuntu-latest, flags: "--toolchain=gcc --separate_libs=y", mode: release, cc: gcc, cxx: g++, installed_sdk: true }
+          - { name: linux-x64-gcc-static, os: ubuntu-latest, flags: "--toolchain=gcc --library=static --tests=n", mode: release, cc: gcc, cxx: g++, installed_sdk: true, static: true }
     steps:
       - name: Checkout last commit
         uses: actions/checkout@v7
@@ -43,6 +45,29 @@ jobs:
           xmake build -j 4
           xmake install -o dist -y
       - name: Run tests
+        if: ${{ !matrix.static }}
         run: xmake test -v
+      - name: Test relocated installed SDK
+        if: ${{ matrix.installed_sdk || matrix.name == 'linux-x64-gcc' }}
+        shell: bash
+        run: |
+          relocated="$RUNNER_TEMP/rime sdk"
+          mv dist "$relocated"
+          export PKG_CONFIG_PATH="$relocated/lib/pkgconfig"
+          unset LD_LIBRARY_PATH
+          test -f "$relocated/share/rime-data/opencc/t2s.json"
+          plugin=OFF
+          if [ "${{ matrix.static }}" != "true" ]; then
+            "$relocated/bin/rime_deployer"
+            plugin=ON
+          fi
+          for pkgconfig in OFF ON; do
+            cmake -S test/installed-sdk -B "build/consumer-$pkgconfig" \
+              -DCMAKE_PREFIX_PATH="$relocated" -DRIME_TEST_PKGCONFIG="$pkgconfig" \
+              -DRIME_TEST_EXTERNAL_PLUGIN="$plugin" -DCMAKE_EXE_LINKER_FLAGS=-Wl,--as-needed
+            cmake --build "build/consumer-$pkgconfig"
+            ctest --test-dir "build/consumer-$pkgconfig" --output-on-failure
+          done
+          mv "$relocated" dist
       - name: List installed SDK
         run: find dist -maxdepth 4 -type f | sort

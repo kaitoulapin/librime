@@ -15,9 +15,9 @@ xmake test
 xmake install -o dist
 ```
 
-On macOS, managed builds currently use a system Python 3.12.10 with pip,
-setuptools and wheel to generate OpenCC dictionary data. Windows and Linux
-managed builds provision the Python build tool through Xmake packages.
+Managed OpenCC builds use a native Python 3.8+ interpreter when available.
+Otherwise Xmake provisions a host interpreter. Dictionaries are generated
+during the build; pip, setuptools and wheel are not required by the recipe.
 
 Targets can also be built individually, for example `xmake build rime` or
 `xmake build rime_api_console`. A debug build starts with
@@ -39,9 +39,9 @@ xmake f --deps=system --dep_prefix=/path/to/prefix
 The prefix must contain `include/` and `lib/` with Boost, LevelDB, marisa-trie,
 OpenCC, yaml-cpp, utfcpp and, when tests are enabled, GoogleTest. Set
 `BOOST_ROOT` when Boost is installed separately. On Windows with MSVC the
-system libraries must use the matching dynamic runtime. `managed` mode selects
-the static MSVC runtime (`/MT`, or `/MTd` for Debug) for all packages and Rime
-targets. The two dependency modes are never mixed implicitly.
+system libraries must match the configured CRT. Native Windows defaults to
+the static MSVC runtime (`/MT`, or `/MTd` for Debug), including managed packages.
+The two dependency modes are never mixed implicitly.
 
 Managed builds use OpenCC 1.4.2, matching the CMake submodule. The recipe builds
 the library and dictionaries together from the pinned upstream source release.
@@ -68,6 +68,7 @@ mode pass their directory explicitly when running tests, for example
 | `--plugins=LIST` | `lua,octagram,predict` | Select plugins for either build mode, or use `none`. |
 | `--merged_plugins=y\|n` | `n` | Compile selected plugin sources under `plugins/` into `rime`; used for the Windows MSVC bundles. |
 | `--modular_plugins=y\|n` | `n` | Build selected plugins as separate libraries under `lib/rime-plugins`; used for macOS releases. |
+| `--external_plugins=auto\|on\|off` | `auto` | Load plugins next to Unix shared libraries. Auto enables the loader for non-merged builds, even when no plugins are bundled. |
 | `--asan=y\|n` | `n` | AddressSanitizer for first-party GCC/Clang targets on Unix. |
 | `--rime_data_dir=NAME`, `--rime_plugins_dir=NAME` | `rime-data`, `rime-plugins` | Runtime directory names compiled into the library and metadata. |
 
@@ -147,14 +148,14 @@ Build-tree products are under `build/`: the shared library is in
 No generated configuration header is written below `src/`.
 
 `xmake install -o PREFIX` installs public C headers, the import/static library,
-the MSVC/Clang DLL, import library and PDB in `lib/`, the public tools in `bin/`,
-preset data when present and enabled, `rime.pc` on non-MSVC toolchains, and the
-modern `Rime::Rime` imported target and legacy variables under
-`share/cmake/rime/`. The installed MSVC layout
-keeps `rime.dll` in `lib/` for compatibility with existing SDK consumers.
-`rime.pc` derives its prefix from `${pcfiledir}` so staged SDKs are
-relocatable, and its `Libs.private` records dependency link flags for static
-consumers. MinGW keeps `librime.dll` beside its tools and CI bundles the
+Windows import libraries and PDBs in `lib/`, and the runtime DLL next to the
+tools in `bin/` so they start without modifying PATH. The SDK also installs
+preset data when present and enabled, `rime.pc` on non-MSVC toolchains, and
+`Rime::Rime` and legacy variables under `share/cmake/rime/`.
+`rime.pc` derives its prefix from `${pcfiledir}` so staged SDKs are relocatable.
+Managed builds install OpenCC dictionaries under `share/rime-data/opencc`
+(or the configured data directory), except macOS, which keeps `share/opencc`.
+MinGW keeps `librime.dll` beside its tools and CI bundles the
 UCRT64 runtime and third-party DLLs there as well. The MSVC/Clang CI bundles a
 separate `rime-deps` archive with installed headers, libraries, tools and
 OpenCC data. Tests and the extra console or benchmark executables are not
