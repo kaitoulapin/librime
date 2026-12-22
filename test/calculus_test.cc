@@ -215,8 +215,8 @@ TEST(RimeCalculusTest, ReorderParseValidation) {
   EXPECT_EQ(calc.Parse("reorder "), nullptr);
 
   // 合法參數
-  std::unique_ptr<Calculation> order(calc.Parse("reorder zyx"));
-  EXPECT_NE(order, nullptr);
-  std::unique_ptr<Calculation> dedup(calc.Parse("reorder zyx dedup"));
-  EXPECT_NE(dedup, nullptr);
+  the<Calculation> reorder(calc.Parse("reorder zyx"));
+  EXPECT_NE(reorder, nullptr);
+  the<Calculation> reorder_dedup(calc.Parse("reorder zyx dedup"));
+  EXPECT_NE(reorder_dedup, nullptr);
 }

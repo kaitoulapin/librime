@@ -101,6 +101,11 @@ option("ubsan")
     set_description("Enable non-recovering UndefinedBehaviorSanitizer for first-party GCC/Clang targets on Unix")
 option_end()
 
+option("tsan")
+    set_default(false)
+    set_description("Enable ThreadSanitizer for first-party GCC/Clang targets on Unix")
+option_end()
+
 option("install_bindir")
     set_default("bin")
     set_description("Install executable files under this relative directory")

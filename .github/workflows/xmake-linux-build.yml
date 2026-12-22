@@ -26,6 +26,7 @@ jobs:
           - { name: linux-arm64-clang, os: ubuntu-26.04-arm, arch: arm64, flags: "--toolchain=clang", mode: release, cc: clang, cxx: clang++ }
           - { name: linux-x64-gcc-debug, os: ubuntu-latest, arch: x64, variant: debug, flags: "--toolchain=gcc", mode: debug, cc: gcc, cxx: g++ }
           - { name: linux-x64-clang-sanitizers, os: ubuntu-latest, arch: x64, variant: sanitizers, flags: "--toolchain=clang --asan=y --ubsan=y", mode: debug, cc: clang, cxx: clang++, sanitizers: true }
+          - { name: linux-x64-gcc-tsan, os: ubuntu-latest, arch: x64, variant: tsan, flags: "--toolchain=gcc --tsan=y", mode: releasedbg, cc: gcc, cxx: g++, tsan: true }
           - { name: linux-x64-gcc-split, os: ubuntu-latest, arch: x64, variant: split, flags: "--toolchain=gcc --separate_libs=y --install_bindir=tools/bin --install_libdir=lib64 --install_datadir=assets/share --install_includedir=sdk/include", mode: release, cc: gcc, cxx: g++, installed_sdk: true, custom_layout: true }
           - { name: linux-x64-gcc-static, os: ubuntu-latest, arch: x64, variant: static, flags: "--toolchain=gcc --library=static --tests=n", mode: release, cc: gcc, cxx: g++, installed_sdk: true, static: true }
     steps:
@@ -45,7 +46,7 @@ jobs:
           xmake build -j 4
           xmake install -o dist -y
       - name: Run tests
-        if: ${{ !matrix.static && !matrix.sanitizers }}
+        if: ${{ !matrix.static && !matrix.sanitizers && !matrix.tsan }}
         run: xmake test -v
       - name: Run tests with ASan, LSan and UBSan
         if: ${{ matrix.sanitizers }}
@@ -54,6 +55,16 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
           LSAN_OPTIONS: exitcode=23
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: xmake test -v
+      # TSan cannot reserve its shadow mapping with some runner kernels'
+      # high default ASLR entropy. Only change this on the disposable TSan VM.
+      - name: Reduce ASLR entropy for TSan
+        if: ${{ matrix.tsan }}
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - name: Run tests with TSan
+        if: ${{ matrix.tsan }}
+        env:
+          TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
         run: xmake test -v
       - name: Test relocated installed SDK
         if: ${{ matrix.installed_sdk || matrix.name == 'linux-x64-gcc' }}

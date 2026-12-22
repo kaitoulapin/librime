@@ -103,6 +103,7 @@ mode pass their directory explicitly when running tests, for example
 | `--external_plugins=auto\|on\|off` | `auto` | Load plugins next to Unix shared libraries. Auto enables the loader for non-merged builds, even when no plugins are bundled. |
 | `--asan=y\|n` | `n` | AddressSanitizer for first-party GCC/Clang targets on Unix. On Linux it also provides LeakSanitizer. |
 | `--ubsan=y\|n` | `n` | UndefinedBehaviorSanitizer for first-party GCC/Clang targets on Unix. Reports fail the test instead of recovering. |
+| `--tsan=y\|n` | `n` | ThreadSanitizer for first-party GCC/Clang targets on Unix; use a separate build from ASan/UBSan. |
 | `--rime_data_dir=NAME`, `--rime_plugins_dir=NAME` | `rime-data`, `rime-plugins` | Runtime directory names compiled into the library and metadata. |
 
 
@@ -268,7 +269,8 @@ still needs to find the DLL at run time.
   for ordinary pushes, pull requests and manual runs: Linux x64/arm64 with
   GCC and Clang, macOS Universal, Windows x64/x86/arm64 with MSVC,
   Windows x64/arm64 with clang-cl, and Windows x64 with MinGW UCRT64.
-  Linux x64 GCC Debug, Clang Debug with ASan/LSan/UBSan, and static/split
+  Linux x64 GCC Debug, Clang Debug with ASan/LSan/UBSan, GCC
+  ReleaseWithDebInfo with TSan, and static/split
   SDK checks also run in this workflow. The MinGW lane verifies the system
   dependency build; it does not gate standalone OpenCC data packaging.
 - The Xmake plugin list supports Lua, Octagram, Predict and Charcode out of

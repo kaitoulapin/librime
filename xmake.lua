@@ -70,11 +70,16 @@ rule("rime.policy")
         end
         local asan = has_config("asan")
         local ubsan = has_config("ubsan")
-        if asan or ubsan then
-            if target:is_plat("windows") or not target:has_tool("cc", "gcc", "clang") then
-                raise("rime: --asan and --ubsan require GCC or Clang targets on Unix")
+        local tsan = has_config("tsan")
+        if tsan and (asan or ubsan) then
+            raise("rime: --tsan requires a separate build from --asan and --ubsan")
+        end
+        if asan or ubsan or tsan then
+            if not target:is_plat("linux", "macosx", "bsd") or not target:has_tool("cc", "gcc", "clang") then
+                raise("rime: sanitizers require GCC or Clang targets on Unix")
             end
-            local checks = asan and (ubsan and "address,undefined" or "address") or "undefined"
+            local checks = tsan and "thread" or
+                (asan and (ubsan and "address,undefined" or "address") or "undefined")
             local flag = "-fsanitize=" .. checks
             target:add("cxflags", flag, "-fno-omit-frame-pointer")
             target:add("ldflags", flag)
