@@ -14,6 +14,13 @@ includes("xmake/lint/packages/wheel.lua", "xmake/lint/packages/clang-format.lua"
 local merged_plugins, modular_plugins, selected_plugins, plugin_config_error, add_plugin_sources,
       external_plugins = rime_plugin_configuration()
 
+-- Keep debug information in TSan binaries. Xmake 3.1.3 can truncate the
+-- versioned ELF library when xmake test reruns a releasedbg target with
+-- split debug symbols and SONAME links.
+if has_config("tsan") then
+    set_policy("build.release.strip", false)
+end
+
 if is_config("deps", "managed") then
     -- Precompiled archives are built for one CRT; managed mode must compile
     -- dependencies for this manifest's toolchain, runtime and debug mode.
