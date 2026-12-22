@@ -21,8 +21,10 @@ rule("rime.restore_cleanup_patch")
                 os.mkdir(path.directory(patched))
                 -- Normalize checkout line endings for Git patch context.
                 io.writefile(patched, (io.readfile(path.join(root, source)):gsub("\r\n", "\n")))
+                local normalized = path.join(cache, ".source.patch")
+                io.writefile(normalized, (io.readfile(patch):gsub("\r\n", "\n")))
                 local relative = path.unix(path.relative(cache, root))
-                os.vrunv("git", {"apply", "--no-index", "--directory=" .. relative, patch},
+                os.vrunv("git", {"apply", "--no-index", "--directory=" .. relative, normalized},
                          {curdir = root})
                 io.writefile(stamp, hash.sha256(patched) .. "\n")
             end,
