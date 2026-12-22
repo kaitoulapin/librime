@@ -4,6 +4,11 @@
 and tests. It does not invoke CMake for any first-party target. Third-party
 libraries may use their own upstream build systems inside Xmake packages.
 
+Fork-specific source fixes are kept in `xmake/patches/`. Xmake applies the
+temporary user dictionary cleanup patch to a content-addressed copy of
+`user_dict_manager.cc` and compiles that copy, leaving upstream sources
+unchanged. If upstream changes invalidate the patch, configuration fails.
+
 ## Quick start
 
 Install a released Xmake 3.1 or newer, a C++17 compiler and Git. Then run:
