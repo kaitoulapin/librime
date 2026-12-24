@@ -130,6 +130,11 @@ add_configfiles("xmake/build_config.h.in", {
     variables = config_vars(),
 })
 
+if has_config("messagepack_cache") then
+    add_defines("RIME_MESSAGEPACK_CACHE")
+    includes("xmake/messagepack-cache.lua")
+end
+
 local shared = is_config("library", "shared")
 local separate_libs = has_config("separate_libs")
 if separate_libs and not shared then
@@ -162,6 +167,9 @@ target("rime")
         end)
     end
     add_rules("rime.policy")
+    if has_config("messagepack_cache") then
+        add_rules("rime.messagepack_cache")
+    end
     if shared then
         add_defines("RIME_EXPORTS")
         add_defines("RIME_BUILD_SHARED_LIBS")

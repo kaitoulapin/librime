@@ -1,0 +1,21 @@
+[package]
+name = "rime-config-cache"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+cxx = "=1.0.206"
+rmp = "0.8"
+crc32fast = "1"
+tempfile = "3"
+
+[build-dependencies]
+cxx-build = "=1.0.206"
+
+[lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"

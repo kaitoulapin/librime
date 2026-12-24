@@ -13,6 +13,7 @@
 #include "no_logging.h"
 #endif  // RIME_ENABLE_LOGGING
 
+#include <rime/config/compiled_cache.h>
 #include <rime/deployer.h>
 #include <rime/module.h>
 #include <rime/service.h>
@@ -92,7 +93,7 @@ static void apply_traits(RimeTraits* traits, bool new_profile) {
   if (RIME_PROVIDED(traits, staging_dir))
     deployer.staging_dir = path(traits->staging_dir);
   else if (new_profile || has_user_dir)
-    deployer.staging_dir = deployer.user_data_dir / "build";
+    deployer.staging_dir = deployer.user_data_dir / compiled_cache_directory();
 }
 
 void SetupProfile(RimeTraits* traits) {

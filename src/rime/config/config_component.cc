@@ -250,6 +250,10 @@ an<ConfigData> ConfigBuilder::LoadConfig(ResourceResolver* resource_resolver,
   auto resource = compiler.Compile(config_id);
   if (resource->loaded && !compiler.Link(resource)) {
     LOG(ERROR) << "error building config: " << config_id;
+#ifdef RIME_MESSAGEPACK_CACHE
+    // Do not report a stale previous cache as a successful deployment.
+    resource->data->root.reset();
+#endif
   }
   return resource->data;
 }

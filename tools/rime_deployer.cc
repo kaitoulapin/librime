@@ -7,6 +7,7 @@
 #include <iostream>
 
 #include <rime/config.h>
+#include <rime/config/compiled_cache.h>
 #include <rime/deployer.h>
 #include <rime/lever/deployment_tasks.h>
 #include <rime/service.h>
@@ -72,7 +73,8 @@ static void setup_deployer(Deployer* deployer, int argc, char* argv[]) {
   if (argc > 2) {
     deployer->staging_dir = path(argv[2]);
   } else {
-    deployer->staging_dir = deployer->user_data_dir / "build";
+    deployer->staging_dir =
+        deployer->user_data_dir / compiled_cache_directory();
   }
   deployer->prebuilt_data_dir = deployer->shared_data_dir / "build";
 }

@@ -7,6 +7,7 @@
 
 #include <filesystem>
 
+#include <rime/config/compiled_cache.h>
 #include <rime/resource.h>
 
 namespace rime {
@@ -29,15 +30,27 @@ string ResourceResolver::ToFilePath(const string& resource_id) const {
 }
 
 path ResourceResolver::ResolvePath(const string& resource_id) {
-  return std::filesystem::absolute(root_path_ /
-                                   (type_.prefix + resource_id + type_.suffix));
+  auto name = type_.prefix + resource_id + type_.suffix;
+#ifdef RIME_MESSAGEPACK_CACHE
+  if (type_.name == "compiled_config" || type_.name == "compiled_schema")
+    name = compiled_cache_filename(std::move(name));
+#endif
+  return std::filesystem::absolute(root_path_ / name);
 }
 
 path FallbackResourceResolver::ResolvePath(const string& resource_id) {
   auto default_path = ResourceResolver::ResolvePath(resource_id);
   if (!std::filesystem::exists(default_path)) {
-    auto fallback_path = std::filesystem::absolute(
-        fallback_root_path_ / (type_.prefix + resource_id + type_.suffix));
+    auto name = type_.prefix + resource_id + type_.suffix;
+#ifdef RIME_MESSAGEPACK_CACHE
+    if (type_.name == "compiled_config" || type_.name == "compiled_schema") {
+      auto binary = std::filesystem::absolute(fallback_root_path_ /
+                                              compiled_cache_filename(name));
+      if (std::filesystem::exists(binary))
+        return binary;
+    }
+#endif
+    auto fallback_path = std::filesystem::absolute(fallback_root_path_ / name);
     if (std::filesystem::exists(fallback_path)) {
       return fallback_path;
     }

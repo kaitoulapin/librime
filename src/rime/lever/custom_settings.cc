@@ -7,6 +7,7 @@
 #include <boost/algorithm/string.hpp>
 
 #include <rime/config.h>
+#include <rime/config/compiled_cache.h>
 #include <rime/deployer.h>
 #include <rime/lever/custom_settings.h>
 #include <rime/signature.h>
@@ -29,10 +30,17 @@ CustomSettings::CustomSettings(Deployer* deployer,
     : deployer_(deployer), config_id_(config_id), generator_id_(generator_id) {}
 
 bool CustomSettings::Load() {
-  path config_path = deployer_->staging_dir / (config_id_ + ".yaml");
+  path config_path =
+      deployer_->staging_dir / compiled_cache_filename(config_id_ + ".yaml");
   if (!config_.LoadFromFile(config_path)) {
-    config_path = deployer_->prebuilt_data_dir / (config_id_ + ".yaml");
-    if (!config_.LoadFromFile(config_path)) {
+    config_path = deployer_->prebuilt_data_dir /
+                  compiled_cache_filename(config_id_ + ".yaml");
+    if (!config_.LoadFromFile(config_path)
+#ifdef RIME_MESSAGEPACK_CACHE
+        && !config_.LoadFromFile(deployer_->prebuilt_data_dir /
+                                 (config_id_ + ".yaml"))
+#endif
+    ) {
       LOG(WARNING) << "cannot find '" << config_id_ << ".yaml'.";
     }
   }

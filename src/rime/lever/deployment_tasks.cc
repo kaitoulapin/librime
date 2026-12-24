@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 
 #include <boost/algorithm/string.hpp>
@@ -19,6 +20,7 @@
 #include <rime/algo/fs.h>
 #include <rime/algo/utilities.h>
 #include <rime/common.h>
+#include <rime/config/compiled_cache.h>
 #include <rime/lever/compile_unit.h>
 #include <rime/lever/deployment_tasks.h>
 #include <rime/lever/user_dict_manager.h>
@@ -41,7 +43,48 @@ DetectModifications::DetectModifications(TaskInitializer arg) {
   }
 }
 
-bool DetectModifications::Run(Deployer* /*deployer*/) {
+bool DetectModifications::Run(Deployer* deployer) {
+#ifdef RIME_MESSAGEPACK_CACHE
+  // Only workspace-owned configurations are checked here. Other client
+  // configurations are rebuilt by their own deploy_config_file entry point.
+  Config config;
+  if (!config.LoadFromFile(deployer->staging_dir / "default.rimec"))
+    return true;
+  const auto schemas = config.GetList("schema_list");
+  if (!schemas)
+    return true;
+  set<string> verified;
+  const auto verify_schema = [&](const string& id, Config& compiled) {
+    if (!compiled.LoadFromFile(deployer->staging_dir / (id + ".schema.rimec")))
+      return false;
+    verified.insert(id);
+    return true;
+  };
+  for (const auto& schema : *schemas) {
+    const auto item = As<ConfigMap>(schema);
+    const auto id = item ? item->GetValue("schema") : nullptr;
+    if (!id)
+      continue;
+    Config compiled;
+    if (!verify_schema(id->str(), compiled))
+      return true;
+    if (const auto deps = compiled.GetList("schema/dependencies")) {
+      the<ResourceResolver> sources(Service::instance().CreateResourceResolver(
+          {"schema_source_file", "", ".schema.yaml"}));
+      for (const auto& dep : *deps) {
+        const auto value = As<ConfigValue>(dep);
+        if (!value || verified.count(value->str()) ||
+            !fs::exists(sources->ResolvePath(value->str())))
+          continue;
+        Config dependency;
+        if (!verify_schema(value->str(), dependency))
+          return true;
+      }
+    }
+  }
+#else
+  (void)deployer;
+#endif
   time_t last_modified = 0;
   try {
     for (const auto& dir : data_dirs_) {
@@ -66,12 +109,23 @@ bool DetectModifications::Run(Deployer* /*deployer*/) {
     return true;
   }
 
+#ifdef RIME_MESSAGEPACK_CACHE
+  // Keep the cache readiness timestamp outside the shared user.yaml; switching
+  // back to upstream cannot observe a false successful YAML deployment.
+  std::error_code ec;
+  const auto ready =
+      fs::last_write_time(deployer->staging_dir / ".rabbit-cache-ready", ec);
+  if (ec)
+    return true;
+  const auto last_build_time = filesystem::to_time_t(ready);
+#else
   // TODO: store as 64-bit number to avoid the year 2038 problem
   int last_build_time = 0;
   {
     the<Config> user_config(Config::Require("user_config")->Create("user"));
     user_config->GetInt("var/last_build_time", &last_build_time);
   }
+#endif
   if (last_modified > (time_t)last_build_time) {
     LOG(INFO) << "modifications detected. workspace needs update.";
     return true;
@@ -173,10 +227,22 @@ bool InstallationUpdate::Run(Deployer* deployer) {
 
 bool WorkspaceUpdate::Run(Deployer* deployer) {
   LOG(INFO) << "updating workspace.";
+#ifdef RIME_MESSAGEPACK_CACHE
+  // Invalidate the readiness marker until the complete workspace succeeds.
+  std::error_code marker_error;
+  fs::remove(deployer->staging_dir / ".rabbit-cache-ready", marker_error);
+  if (marker_error)
+    return false;
+#endif
   {
     the<DeploymentTask> t;
     t = std::make_unique<ConfigFileUpdate>("default.yaml", "config_version");
+#ifdef RIME_MESSAGEPACK_CACHE
+    if (!t->Run(deployer))
+      return false;
+#else
     t->Run(deployer);
+#endif
     // Deprecated: symbols.yaml is only used as source file
     // t.reset(new ConfigFileUpdate("symbols.yaml", "config_version"));
     // t->Run(deployer);
@@ -298,9 +364,19 @@ bool WorkspaceUpdate::Run(Deployer* deployer) {
   LOG(INFO) << "finished updating schemas: " << success << " success, "
             << failure << " failure.";
 
+#ifdef RIME_MESSAGEPACK_CACHE
+  if (failure == 0) {
+    std::ofstream ready(
+        (deployer->staging_dir / ".rabbit-cache-ready").c_str());
+    ready.close();
+    if (!ready)
+      return false;
+  }
+#else
   the<Config> user_config(Config::Require("user_config")->Create("user"));
   // TODO: store as 64-bit number to avoid the year 2038 problem
   user_config->SetInt("var/last_build_time", (int)time(nullptr));
+#endif
 
   return failure == 0;
 }
@@ -432,12 +508,32 @@ bool ConfigFileUpdate::Run(Deployer* deployer) {
   // Rabbit never relocates a user-owned source YAML during deployment.
   // Version labels do not establish ownership; the normal resource resolver
   // gives user sources precedence and the compiler writes only staged output.
+#ifdef RIME_MESSAGEPACK_CACHE
+  // Read the file itself: a live Config instance may still hold the previous
+  // tree even after the cache was damaged or deleted on disk.
+  const auto output =
+      deployer->staging_dir / compiled_cache_filename(file_name_);
+  Config existing;
+  const bool needs_update =
+      !existing.LoadFromFile(output) || ConfigNeedsUpdate(&existing);
+#else
   the<Config> config(Config::Require("config")->Create(file_name_));
-  if (ConfigNeedsUpdate(config.get())) {
+  const bool needs_update = ConfigNeedsUpdate(config.get());
+#endif
+  if (needs_update) {
     if (!MaybeCreateDirectory(deployer->staging_dir)) {
       return false;
     }
+#ifdef RIME_MESSAGEPACK_CACHE
+    the<Config> config(Config::Require("config_builder")->Create(file_name_));
+    if (!config || config->IsNull(""))
+      return false;
+    Config persisted;
+    if (!persisted.LoadFromFile(output))
+      return false;
+#else
     config.reset(Config::Require("config_builder")->Create(file_name_));
+#endif
   }
   return true;
 }

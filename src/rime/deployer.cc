@@ -9,6 +9,7 @@
 #include <utility>
 
 #include <rime/common.h>
+#include <rime/config/compiled_cache.h>
 #include <rime/deployer.h>
 
 namespace rime {
@@ -17,7 +18,7 @@ Deployer::Deployer()
     : shared_data_dir("."),
       user_data_dir("."),
       prebuilt_data_dir("build"),
-      staging_dir("build"),
+      staging_dir(compiled_cache_directory()),
       sync_dir("sync"),
       user_id("unknown"),
       backup_config_files(true) {}
