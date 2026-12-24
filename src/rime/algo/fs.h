@@ -2,6 +2,7 @@
 #define RIME_FS_H_
 
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <string>
 
@@ -15,10 +16,19 @@ namespace filesystem {
 inline constexpr char kMissingFileTimestamp[] = "missing";
 
 inline std::string file_timestamp(std::filesystem::file_time_type time) {
-  using period = std::filesystem::file_time_type::duration::period;
+  using duration = std::filesystem::file_time_type::duration;
+  using period = duration::period;
+  const auto elapsed = time.time_since_epoch();
+  // libc++ can use a 128-bit representation for file clock ticks. Split into
+  // whole seconds and the bounded native-tick remainder before formatting,
+  // preserving precision without narrowing the full elapsed tick count.
+  const auto seconds =
+      std::chrono::duration_cast<std::chrono::seconds>(elapsed);
+  const auto remainder =
+      elapsed - std::chrono::duration_cast<duration>(seconds);
   return "file-time-v1:" + std::to_string(period::num) + "/" +
-         std::to_string(period::den) + ":" +
-         std::to_string(time.time_since_epoch().count());
+         std::to_string(period::den) + ":" + std::to_string(seconds.count()) +
+         ":" + std::to_string(static_cast<std::intmax_t>(remainder.count()));
 }
 
 template <typename TP>
