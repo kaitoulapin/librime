@@ -59,14 +59,13 @@ class RIME_DLL SchemaUpdate : public DeploymentTask {
 // update a specific config file
 class ConfigFileUpdate : public DeploymentTask {
  public:
-  ConfigFileUpdate(const string& file_name, const string& version_key)
-      : file_name_(file_name), version_key_(version_key) {}
+  ConfigFileUpdate(const string& file_name, const string& /*version_key*/)
+      : file_name_(file_name) {}
   ConfigFileUpdate(TaskInitializer arg);
   bool Run(Deployer* deployer) override;
 
  protected:
   string file_name_;
-  string version_key_;
 };
 
 // for installer

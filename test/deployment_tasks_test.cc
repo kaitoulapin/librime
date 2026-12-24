@@ -15,6 +15,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <system_error>
 
 #include <rime/algo/fs.h>
@@ -199,6 +200,48 @@ class RimeConfigTimestampTest : public testing::Test {
   bool created_ = false;
   bool switched_ = false;
 };
+
+TEST_F(RimeConfigTimestampTest, PreservesUserSourceConfigurations) {
+  struct Case {
+    const char* name;
+    const char* shared_version;
+    const char* user_version;
+  };
+  const Case cases[] = {
+      {"default", "2026-02-06", "LTS"},
+      {"weasel", "2024-09-25", "LTS"},
+      {"older", "2.0", "1.0"},
+      {"customized", "1.0", "1.0.custom.123"},
+  };
+  const auto read = [](const fs::path& file) {
+    std::ifstream stream(file, std::ios::binary);
+    return string(std::istreambuf_iterator<char>(stream),
+                  std::istreambuf_iterator<char>());
+  };
+  for (const auto& item : cases) {
+    SCOPED_TRACE(item.name);
+    const string name = string(item.name) + ".yaml";
+    const auto shared = root_ / "shared" / name;
+    const auto user = root_ / "user" / name;
+    const string shared_yaml = string("config_version: '") +
+                               item.shared_version + "'\nvalue: shared\n";
+    const string user_yaml =
+        string("config_version: '") + item.user_version + "'\nvalue: user\n";
+    Write(shared, shared_yaml.c_str());
+    Write(user, user_yaml.c_str());
+    const auto original = read(user);
+    const auto timestamp = fs::last_write_time(user);
+    ASSERT_TRUE(api_->deploy_config_file(name.c_str(), "config_version"));
+    EXPECT_TRUE(fs::is_regular_file(user));
+    EXPECT_EQ(read(user), original);
+    if (fs::is_regular_file(user))
+      EXPECT_EQ(fs::last_write_time(user), timestamp);
+    EXPECT_FALSE(fs::exists(root_ / "user/trash" / name));
+    Config compiled;
+    ASSERT_TRUE(compiled.LoadFromFile(path(root_ / "user/build" / name)));
+    EXPECT_EQ(compiled["value"].ToString(), "user");
+  }
+}
 
 TEST_F(RimeConfigTimestampTest, InvalidatesSameSecondEditsAndReusesCache) {
   using namespace std::chrono;

@@ -323,56 +323,6 @@ static bool MaybeCreateDirectory(path dir) {
   return false;
 }
 
-static bool RemoveVersionSuffix(string* version, const string& suffix) {
-  size_t suffix_pos = version->find(suffix);
-  if (suffix_pos != string::npos) {
-    version->erase(suffix_pos);
-    return true;
-  }
-  return false;
-}
-
-static bool TrashDeprecatedUserCopy(const path& shared_copy,
-                                    const path& user_copy,
-                                    const string& version_key,
-                                    const path& trash) {
-  if (!fs::exists(shared_copy) || !fs::exists(user_copy) ||
-      fs::equivalent(shared_copy, user_copy)) {
-    return false;
-  }
-  string shared_copy_version;
-  string user_copy_version;
-  Config shared_config;
-  if (shared_config.LoadFromFile(shared_copy)) {
-    shared_config.GetString(version_key, &shared_copy_version);
-    // treat "X.Y.minimal" as equal to (not greater than) "X.Y"
-    // to avoid trashing the user installed full version
-    RemoveVersionSuffix(&shared_copy_version, ".minimal");
-  }
-  Config user_config;
-  bool is_customized_user_copy =
-      user_config.LoadFromFile(user_copy) &&
-      user_config.GetString(version_key, &user_copy_version) &&
-      RemoveVersionSuffix(&user_copy_version, ".custom.");
-  int cmp = CompareVersionString(shared_copy_version, user_copy_version);
-  // rime-installed user copy of the same version should be kept for integrity.
-  // also it could have been manually edited by user.
-  if (cmp > 0 || (cmp == 0 && is_customized_user_copy)) {
-    if (!MaybeCreateDirectory(trash)) {
-      return false;
-    }
-    path backup = trash / user_copy.filename();
-    std::error_code ec;
-    fs::rename(user_copy, backup, ec);
-    if (ec) {
-      LOG(ERROR) << "error trashing file " << user_copy;
-      return false;
-    }
-    return true;
-  }
-  return false;
-}
-
 bool SchemaUpdate::Run(Deployer* deployer) {
   if (!fs::exists(source_path_)) {
     LOG(ERROR) << "Error updating schema: nonexistent file '" << source_path_
@@ -432,7 +382,6 @@ ConfigFileUpdate::ConfigFileUpdate(TaskInitializer arg) {
   try {
     auto p = std::any_cast<pair<string, string>>(arg);
     file_name_ = p.first;
-    version_key_ = p.second;
   } catch (const std::bad_any_cast&) {
     LOG(ERROR) << "ConfigFileUpdate: invalid arguments.";
   }
@@ -478,18 +427,9 @@ static bool ConfigNeedsUpdate(Config* config) {
 }
 
 bool ConfigFileUpdate::Run(Deployer* deployer) {
-  const path shared_data_path(deployer->shared_data_dir);
-  const path user_data_path(deployer->user_data_dir);
-  // trash deprecated user copy created by an older version of Rime
-  path source_config_path(shared_data_path / file_name_);
-  path dest_config_path(user_data_path / file_name_);
-  path trash = user_data_path / "trash";
-  if (TrashDeprecatedUserCopy(source_config_path, dest_config_path,
-                              version_key_, trash)) {
-    LOG(WARNING) << "deprecated user copy of '" << file_name_
-                 << "' is moved to " << trash;
-  }
-  // build the config file if needs update
+  // Rabbit never relocates a user-owned source YAML during deployment.
+  // Version labels do not establish ownership; the normal resource resolver
+  // gives user sources precedence and the compiler writes only staged output.
   the<Config> config(Config::Require("config")->Create(file_name_));
   if (ConfigNeedsUpdate(config.get())) {
     if (!MaybeCreateDirectory(deployer->staging_dir)) {
