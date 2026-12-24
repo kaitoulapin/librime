@@ -49,7 +49,7 @@ Build dependencies
 
 Build with Xmake
 ---
-The `xbuild` branch builds librime, its tools and tests with one Xmake
+The `upstream-sync` branch builds upstream librime, its tools and tests with one Xmake
 manifest. The default `managed` dependency mode fetches pinned packages and
 builds them for the selected toolchain; `system` mode uses libraries supplied
 by the system or a packaging prefix.

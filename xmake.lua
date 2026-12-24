@@ -7,7 +7,7 @@ includes("xmake/plugins/selection.lua", "xmake/options.lua", "xmake/install/layo
 add_rules("rime.install_layout", "rime.install_manifest")
 
 includes("xmake/packages.lua", "xmake/plugins/build.lua", "xmake/components.lua", "xmake/sample.lua")
-includes("xmake/install/sdk.lua", "xmake/patches/sources.lua")
+includes("xmake/install/sdk.lua")
 includes("xmake/lint/packages/wheel.lua", "xmake/lint/packages/clang-format.lua", "xmake/lint/packages/clang-tidy.lua",
          "xmake/lint/format.lua", "xmake/lint/tidy.lua")
 
@@ -189,8 +189,6 @@ target("rime")
     if not separate_libs then
         add_files("src/rime/algo/*.cc", "src/rime/dict/*.cc",
                   "src/rime/gear/*.cc", "src/rime/lever/*.cc")
-        remove_files("src/rime/lever/user_dict_manager.cc")
-        add_rules("rime.restore_cleanup_patch")
     end
     if is_config("deps", "managed") then
         -- Tools include librime's private headers, which expose these packages.
@@ -378,7 +376,7 @@ if shared and has_config("tests") then
         add_rules("rime.policy")
         set_targetdir("$(builddir)/test")
         rime_add_runtime_deps()
-        add_files("test/*.cc", "xmake/tests/user_dict_restore_test.cc")
+        add_files("test/*.cc")
         add_defines("RIME_IMPORTS")
         if is_plat("bsd") then
             -- The tests create threads directly; librime's private link is not enough.

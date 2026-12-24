@@ -61,10 +61,6 @@ function rime_define_split_libraries(add_plugin_sources)
             for _, file in ipairs(component.files) do
                 add_files(file)
             end
-            if component.name == "rime-levers" then
-                remove_files("src/rime/lever/user_dict_manager.cc")
-                add_rules("rime.restore_cleanup_patch")
-            end
             for _, package in ipairs(component.packages or {}) do
                 if is_config("deps", "managed") then
                     add_packages(package, {public = true})
