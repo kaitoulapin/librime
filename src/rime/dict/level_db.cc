@@ -12,6 +12,7 @@
 
 #include <rime/common.h>
 #include <rime/dict/level_db.h>
+#include <rime/dict/level_db_env.h>
 #include <rime/dict/user_db.h>
 #include <rime/service.h>
 
@@ -72,6 +73,7 @@ struct LevelDbWrapper {
 
   leveldb::Status Open(const path& file_path, bool readonly) {
     leveldb::Options options;
+    options.env = LevelDbEnv();
     options.create_if_missing = !readonly;
     options.block_cache = SharedBlockCache();
     // user dict writes are small and frequent; a 4MB default memtable is
@@ -260,7 +262,7 @@ bool LevelDb::Recover() {
   // being rewritten or archived.
   leveldb::FileLock* lock = nullptr;
   auto lock_status =
-      leveldb::Env::Default()->LockFile((file_path() / "LOCK").string(), &lock);
+      LevelDbEnv()->LockFile((file_path() / "LOCK").string(), &lock);
   if (!lock_status.ok()) {
     LOG(WARNING) << "cannot lock db '" << name()
                  << "' for repair: " << lock_status.ToString()
@@ -268,9 +270,10 @@ bool LevelDb::Recover() {
     return false;
   }
   leveldb::Options options;
+  options.env = LevelDbEnv();
   options.block_cache = SharedBlockCache();
   auto status = leveldb::RepairDB(file_path().string(), options);
-  leveldb::Env::Default()->UnlockFile(lock);
+  LevelDbEnv()->UnlockFile(lock);
   if (status.ok()) {
     LOG(INFO) << "repair finished.";
     return true;
@@ -284,7 +287,9 @@ bool LevelDb::Remove() {
     LOG(ERROR) << "attempt to remove opened db '" << name() << "'.";
     return false;
   }
-  auto status = leveldb::DestroyDB(file_path().string(), leveldb::Options());
+  leveldb::Options options;
+  options.env = LevelDbEnv();
+  auto status = leveldb::DestroyDB(file_path().string(), options);
   if (!status.ok()) {
     LOG(ERROR) << "Error removing db '" << name() << "': " << status.ToString();
     return false;
