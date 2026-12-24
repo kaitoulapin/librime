@@ -4,7 +4,9 @@
 //
 // 2012-03-23 GONG Chen <chen.sst@gmail.com>
 //
+#include <chrono>
 #include <fstream>
+#include <thread>
 
 #include <boost/algorithm/string.hpp>
 
@@ -23,6 +25,28 @@
 namespace fs = std::filesystem;
 
 namespace rime {
+
+// Windows scanners can briefly hold files after LevelDB closes the database.
+// Only retry the reserved restore staging database, never a user's dictionary.
+static bool RemoveRestoreTemp(Db* temp) {
+#ifdef _WIN32
+  constexpr int attempts = 10;
+#else
+  constexpr int attempts = 1;
+#endif
+  for (int i = 0; i < attempts; ++i) {
+    if (!temp->Exists())
+      return true;
+    temp->Remove();
+    // DestroyDB can report success even when directory removal failed.
+    if (!temp->Exists())
+      return true;
+    if (i + 1 < attempts)
+      std::this_thread::sleep_for(std::chrono::milliseconds(25 * (i + 1)));
+  }
+  LOG(ERROR) << "could not remove temporary userdb " << temp->file_path();
+  return false;
+}
 
 UserDictManager::UserDictManager(Deployer* deployer)
     : deployer_(deployer), user_db_component_(UserDb::Require("userdb")) {
@@ -47,7 +71,8 @@ void UserDictManager::GetUserDictList(UserDictList* user_dict_list,
     string name = path(it->path().filename()).to_utf8_string();
     if (boost::ends_with(name, component->extension())) {
       boost::erase_last(name, component->extension());
-      user_dict_list->push_back(name);
+      if (name != ".temp")
+        user_dict_list->push_back(name);
     }
   }
 }
@@ -76,36 +101,48 @@ bool UserDictManager::Backup(const string& dict_name) {
 
 bool UserDictManager::Restore(const path& snapshot_file) {
   the<Db> temp(user_db_component_->Create(".temp"));
-  if (temp->Exists())
-    temp->Remove();
-  if (!temp->Open())
+  // Never reopen a partly removed database left by an earlier restore.
+  if (!RemoveRestoreTemp(temp.get()))
     return false;
-  BOOST_SCOPE_EXIT((&temp)) {
-    temp->Close();
-    temp->Remove();
+  if (!temp->Open()) {
+    RemoveRestoreTemp(temp.get());
+    return false;
   }
-  BOOST_SCOPE_EXIT_END
-  if (!temp->Restore(snapshot_file))
-    return false;
-  if (!UserDbHelper(temp).IsUserDb())
-    return false;
-  string db_name = UserDbHelper(temp).GetDbName();
-  if (db_name.empty())
-    return false;
-  the<Db> dest(user_db_component_->Create(db_name));
-  if (!dest->Open())
-    return false;
-  BOOST_SCOPE_EXIT((&dest)) {
-    dest->Close();
+
+  bool restored = false;
+  bool cleaned = false;
+  {
+    BOOST_SCOPE_EXIT((&temp)(&cleaned)) {
+      cleaned = temp->Close() && RemoveRestoreTemp(temp.get());
+    }
+    BOOST_SCOPE_EXIT_END
+    restored = [&]() {
+      if (!temp->Restore(snapshot_file))
+        return false;
+      if (!UserDbHelper(temp).IsUserDb())
+        return false;
+      string db_name = UserDbHelper(temp).GetDbName();
+      if (db_name.empty() || db_name == ".temp")
+        return false;
+      the<Db> dest(user_db_component_->Create(db_name));
+      if (!dest->Open())
+        return false;
+      BOOST_SCOPE_EXIT((&dest)) {
+        dest->Close();
+      }
+      BOOST_SCOPE_EXIT_END
+      LOG(INFO) << "merging '" << snapshot_file << "' from "
+                << UserDbHelper(temp).GetUserId() << " into userdb '" << db_name
+                << "'...";
+      DbSource source(temp.get());
+      UserDbMerger merger(dest.get());
+      source >> merger;
+      return true;
+    }();
   }
-  BOOST_SCOPE_EXIT_END
-  LOG(INFO) << "merging '" << snapshot_file << "' from "
-            << UserDbHelper(temp).GetUserId() << " into userdb '" << db_name
-            << "'...";
-  DbSource source(temp.get());
-  UserDbMerger merger(dest.get());
-  source >> merger;
-  return true;
+  if (restored && !cleaned)
+    LOG(ERROR) << "snapshot merged but temporary userdb cleanup failed";
+  return restored && cleaned;
 }
 
 int UserDictManager::Export(const string& dict_name, const path& text_file) {
