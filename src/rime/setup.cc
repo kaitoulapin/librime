@@ -54,14 +54,28 @@ RIME_DLL void LoadModules(const char* module_names[]) {
   }
 }
 
-RIME_DLL void SetupDeployer(RimeTraits* traits) {
+static void apply_traits(RimeTraits* traits, bool new_profile) {
   if (!traits)
     return;
   Deployer& deployer(Service::instance().deployer());
+  // The service survives finalize. A new setup, or a direct change of user
+  // directory, must not inherit another installation's identity or paths.
+  const bool has_user_dir = RIME_PROVIDED(traits, user_data_dir);
+  if (new_profile ||
+      (has_user_dir && deployer.user_data_dir != path(traits->user_data_dir))) {
+    deployer.shared_data_dir = path(".");
+    deployer.user_data_dir =
+        has_user_dir ? path(traits->user_data_dir) : path(".");
+    deployer.sync_dir = deployer.user_data_dir / "sync";
+    deployer.user_id = "unknown";
+    deployer.backup_config_files = true;
+    deployer.distribution_name.clear();
+    deployer.distribution_code_name.clear();
+    deployer.distribution_version.clear();
+    deployer.app_name.clear();
+  }
   if (RIME_PROVIDED(traits, shared_data_dir))
     deployer.shared_data_dir = path(traits->shared_data_dir);
-  if (RIME_PROVIDED(traits, user_data_dir))
-    deployer.user_data_dir = path(traits->user_data_dir);
   if (RIME_PROVIDED(traits, distribution_name))
     deployer.distribution_name = traits->distribution_name;
   if (RIME_PROVIDED(traits, distribution_code_name))
@@ -72,12 +86,21 @@ RIME_DLL void SetupDeployer(RimeTraits* traits) {
     deployer.app_name = traits->app_name;
   if (RIME_PROVIDED(traits, prebuilt_data_dir))
     deployer.prebuilt_data_dir = path(traits->prebuilt_data_dir);
-  else
+  else if (new_profile || has_user_dir ||
+           RIME_PROVIDED(traits, shared_data_dir))
     deployer.prebuilt_data_dir = deployer.shared_data_dir / "build";
   if (RIME_PROVIDED(traits, staging_dir))
     deployer.staging_dir = path(traits->staging_dir);
-  else
+  else if (new_profile || has_user_dir)
     deployer.staging_dir = deployer.user_data_dir / "build";
+}
+
+void SetupProfile(RimeTraits* traits) {
+  apply_traits(traits, true);
+}
+
+RIME_DLL void SetupDeployer(RimeTraits* traits) {
+  apply_traits(traits, false);
 }
 
 RIME_DLL void SetupLogging(const char* app_name,

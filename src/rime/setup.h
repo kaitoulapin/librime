@@ -17,6 +17,8 @@ extern const char* kLegacyModules[];
 
 RIME_DLL void LoadModules(const char* module_names[]);
 
+// A new setup replaces the profile. Initialization can reuse it.
+void SetupProfile(RimeTraits* traits);
 RIME_DLL void SetupDeployer(RimeTraits* traits);
 
 RIME_DLL void SetupLogging(const char* app_name,

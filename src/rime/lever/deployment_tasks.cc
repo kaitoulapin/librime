@@ -90,6 +90,8 @@ bool InstallationUpdate::Run(Deployer* deployer) {
     }
   }
   path installation_info(user_data_path / "installation.yaml");
+  // A missing key uses the default, even after a previous update opted out.
+  deployer->backup_config_files = true;
   Config config;
   string installation_id;
   string last_distro_code_name;

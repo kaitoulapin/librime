@@ -32,7 +32,7 @@ RIME_API Bool RIME_FLAVORED(RimeRegisterModule)(RimeModule* module) {
 RIME_DEPRECATED void RimeSetup(RimeTraits* traits) {
   rime_declare_module_dependencies();
 
-  SetupDeployer(traits);
+  SetupProfile(traits);
   if (RIME_PROVIDED(traits, app_name)) {
     if (RIME_STRUCT_HAS_MEMBER(*traits, traits->min_log_level) &&
         RIME_STRUCT_HAS_MEMBER(*traits, traits->log_dir)) {

@@ -19,6 +19,7 @@
 #include <system_error>
 
 #include <rime/algo/fs.h>
+#include <rime/service.h>
 #include <rime_api.h>
 #include "rime/config/config_component.h"
 #include "rime/registry.h"
@@ -200,6 +201,65 @@ class RimeConfigTimestampTest : public testing::Test {
   bool created_ = false;
   bool switched_ = false;
 };
+
+TEST_F(RimeConfigTimestampTest, SetupReplacesProfileAndNullInitReusesIt) {
+  Write(root_ / "user/installation.yaml",
+        "installation_id: old-id\nsync_dir: old-sync\nbackup_config_files: "
+        "false\n");
+  ASSERT_TRUE(api_->run_task("installation_update"));
+  auto& deployer = Service::instance().deployer();
+  EXPECT_EQ("old-id", deployer.user_id);
+  EXPECT_FALSE(deployer.backup_config_files);
+  api_->finalize();
+
+  RIME_STRUCT(RimeTraits, next);
+  const auto next_dir = (root_ / "next").u8string();
+  next.user_data_dir = next_dir.c_str();
+  next.distribution_name = "next";
+  api_->setup(&next);
+  api_->deployer_initialize(nullptr);
+  EXPECT_EQ(path("."), deployer.shared_data_dir);
+  EXPECT_EQ(path(".") / "build", deployer.prebuilt_data_dir);
+  EXPECT_EQ(root_ / "next/build", deployer.staging_dir);
+  EXPECT_EQ(root_ / "next/sync", deployer.sync_dir);
+  EXPECT_EQ("unknown", deployer.user_id);
+  EXPECT_TRUE(deployer.backup_config_files);
+  ASSERT_TRUE(api_->run_task("installation_update"));
+  const auto next_id = deployer.user_id;
+  EXPECT_NE("old-id", next_id);
+  EXPECT_NE("unknown", next_id);
+
+  api_->finalize();
+  api_->initialize(nullptr);
+  EXPECT_EQ(next_id, deployer.user_id);
+  EXPECT_EQ(root_ / "next", deployer.user_data_dir);
+  api_->finalize();
+  RIME_STRUCT(RimeTraits, defaults);
+  api_->setup(&defaults);
+  EXPECT_EQ(path("."), deployer.user_data_dir);
+  EXPECT_EQ("unknown", deployer.user_id);
+  EXPECT_TRUE(deployer.distribution_name.empty());
+}
+
+TEST_F(RimeConfigTimestampTest, DirectDeployerInitDoesNotReuseAnotherUser) {
+  Write(root_ / "user/installation.yaml",
+        "installation_id: old-id\nsync_dir: old-sync\nbackup_config_files: "
+        "false\n");
+  ASSERT_TRUE(api_->run_task("installation_update"));
+  auto& deployer = Service::instance().deployer();
+  EXPECT_FALSE(deployer.backup_config_files);
+  Write(root_ / "user/installation.yaml", "installation_id: old-id\n");
+  ASSERT_TRUE(api_->run_task("installation_update"));
+  EXPECT_TRUE(deployer.backup_config_files);
+  api_->finalize();
+  RIME_STRUCT(RimeTraits, traits);
+  const auto other = (root_ / "other").u8string();
+  traits.user_data_dir = other.c_str();
+  api_->deployer_initialize(&traits);
+  EXPECT_EQ("unknown", deployer.user_id);
+  EXPECT_EQ(root_ / "other/sync", deployer.sync_dir);
+  EXPECT_EQ(path("."), deployer.shared_data_dir);
+}
 
 TEST_F(RimeConfigTimestampTest, PreservesUserSourceConfigurations) {
   struct Case {
