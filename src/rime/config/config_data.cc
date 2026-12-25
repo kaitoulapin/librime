@@ -57,11 +57,15 @@ bool ConfigData::SaveToStream(std::ostream& stream) const {
   try {
     YAML::Emitter emitter(stream);
     EmitYaml(root, &emitter, 0);
+    if (!emitter.good()) {
+      LOG(ERROR) << "Error emitting YAML: " << emitter.GetLastError();
+      return false;
+    }
   } catch (YAML::Exception& e) {
     LOG(ERROR) << "Error emitting YAML: " << e.what();
     return false;
   }
-  return true;
+  return stream.good();
 }
 
 bool ConfigData::LoadFromFile(const path& file_path, ConfigCompiler* compiler) {
@@ -86,17 +90,21 @@ bool ConfigData::LoadFromFile(const path& file_path, ConfigCompiler* compiler) {
 }
 
 bool ConfigData::SaveToFile(const path& file_path) {
-  // update status
-  file_path_ = file_path;
-  modified_ = false;
-  if (file_path.empty()) {
-    // not really saving
+  if (file_path.empty())
+    return false;
+  LOG(INFO) << "saving config file '" << file_path << "'.";
+  std::ofstream out(file_path.c_str());
+  if (!SaveToStream(out))
+    return false;
+  // A buffered write failure may first surface on close.
+  out.close();
+  if (!out) {
+    LOG(ERROR) << "failed to finish saving config file '" << file_path << "'.";
     return false;
   }
-  LOG(INFO) << "saving config file '" << file_path << "'.";
-  // dump tree
-  std::ofstream out(file_path.c_str());
-  return SaveToStream(out);
+  file_path_ = file_path;
+  modified_ = false;
+  return true;
 }
 
 bool ConfigData::IsListItemReference(const string& key) {

@@ -29,6 +29,14 @@ class RimeConfigTest : public ::testing::Test {
   the<Config> config_;
 };
 
+TEST(RimeConfigComponentTest, FailedFileWriteKeepsChanges) {
+  Config config;
+  config["retry"] = "value";
+  ASSERT_TRUE(config.modified());
+  EXPECT_FALSE(config.SaveToFile(path{"."}));
+  EXPECT_TRUE(config.modified());
+}
+
 TEST(RimeConfigComponentTest, RoundTrip) {
   // registration
   Registry& r = Registry::instance();

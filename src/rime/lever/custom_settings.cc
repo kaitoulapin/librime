@@ -54,7 +54,8 @@ bool CustomSettings::Save() {
   signature.Sign(&custom_config_, deployer_);
   path custom_config_path(deployer_->user_data_dir);
   custom_config_path /= custom_config_file(config_id_);
-  custom_config_.SaveToFile(custom_config_path);
+  if (!custom_config_.SaveToFile(custom_config_path))
+    return false;
   modified_ = false;
   return true;
 }

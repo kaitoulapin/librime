@@ -3,6 +3,7 @@
 // Distributed under the BSD License
 //
 #include <filesystem>
+#include <memory>
 
 #include <gtest/gtest.h>
 
@@ -16,6 +17,32 @@ constexpr const char* kConfigId = "customize_bool_test";
 constexpr const char* kConfigFile = "customize_bool_test.custom.yaml";
 
 }  // namespace
+
+TEST(RimeLeversApiTest, FailedSaveCanBeRetried) {
+  namespace fs = std::filesystem;
+  const char* file = "retry_save_test.custom.yaml";
+  auto* module = rime_get_api()->find_module("levers");
+  ASSERT_NE(nullptr, module);
+  auto* api = reinterpret_cast<RimeLeversApi*>(module->get_api());
+  ASSERT_NE(nullptr, api);
+  std::unique_ptr<RimeCustomSettings, decltype(api->custom_settings_destroy)>
+      settings(api->custom_settings_init("retry_save_test", "rime_test"),
+               api->custom_settings_destroy);
+  ASSERT_TRUE(settings);
+  ASSERT_TRUE(api->customize_int(settings.get(), "retry", 42));
+
+  // A directory at the target path fails even when running as root.
+  ASSERT_TRUE(fs::create_directory(file));
+  EXPECT_FALSE(api->save_settings(settings.get()));
+  EXPECT_TRUE(api->settings_is_modified(settings.get()));
+  ASSERT_TRUE(fs::remove(file));
+  ASSERT_TRUE(api->save_settings(settings.get()));
+  EXPECT_FALSE(api->settings_is_modified(settings.get()));
+  rime::Config saved;
+  ASSERT_TRUE(saved.LoadFromFile(rime::path(file)));
+  EXPECT_EQ("42", saved["patch"]["retry"].ToString());
+  EXPECT_TRUE(fs::remove(file));
+}
 
 // In the default API flavor Bool is int. Ensure customize_bool() selects the
 // bool overload of ConfigValue so the value is stored as "true"/"false" and
