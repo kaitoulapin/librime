@@ -78,11 +78,9 @@ bool TableEncoder::LoadSettings(Config* config) {
   if (auto rules = config->GetList("encoder/rules")) {
     for (auto it = rules->begin(); it != rules->end(); ++it) {
       auto rule = As<ConfigMap>(*it);
-      if (!rule || !rule->HasKey("formula"))
-        continue;
-      const string formula(rule->GetValue("formula")->str());
+      auto formula = rule ? rule->GetValue("formula") : nullptr;
       TableEncodingRule r;
-      if (!ParseFormula(formula, &r))
+      if (!formula || !ParseFormula(formula->str(), &r))
         continue;
       r.min_word_length = r.max_word_length = 0;
       if (an<ConfigValue> value = rule->GetValue("length_equal")) {

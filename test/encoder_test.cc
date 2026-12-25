@@ -51,6 +51,19 @@ TEST(RimeEncoderTest, Settings) {
   EXPECT_EQ(-1, rules[2].coords[3].code_index);
 }
 
+TEST(RimeEncoderTest, SkipNonScalarFormulas) {
+  rime::Config config;
+  config["encoder"]["rules"][0]["formula"][0] = "Aa";
+  config["encoder"]["rules"][1]["formula"]["key"] = "Aa";
+  rime::TableEncoder encoder;
+  EXPECT_FALSE(encoder.LoadSettings(&config));
+  config["encoder"]["rules"][2]["length_equal"] = 2;
+  config["encoder"]["rules"][2]["formula"] = "AaAzBaBz";
+  EXPECT_TRUE(encoder.LoadSettings(&config));
+  ASSERT_EQ(1, encoder.encoding_rules().size());
+  EXPECT_EQ(2, encoder.encoding_rules()[0].min_word_length);
+}
+
 TEST(RimeEncoderTest, ExcludePatterns) {
   rime::Config config;
   config["encoder"]["exclude_patterns"][0] = "^x.*$";
