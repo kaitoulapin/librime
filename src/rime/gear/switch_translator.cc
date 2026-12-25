@@ -210,11 +210,12 @@ void SwitchTranslation::LoadSwitches(Switcher* switcher) {
     return;
   Context* context = engine->context();
   vector<an<RadioGroup>> groups;
+  an<ConfigMap> last_switch;
   Switches switches(config);
   switches.FindOption(
-      [this, switcher, context,
-       &groups](Switches::SwitchOption option) -> Switches::FindResult {
-        if (!has_state_label(option, 0)) {
+      [this, switcher, context, &groups,
+       &last_switch](Switches::SwitchOption option) -> Switches::FindResult {
+        if (!has_state_label(option, option.option_index)) {
           return Switches::kContinue;
         }
         if (option.type == Switches::kToggleOption) {
@@ -222,14 +223,12 @@ void SwitchTranslation::LoadSwitches(Switcher* switcher) {
           Append(New<Switch>(option, current_state,
                              switcher->IsAutoSave(option.option_name)));
         } else if (option.type == Switches::kRadioGroup) {
-          an<RadioGroup> group;
-          if (option.option_index == 0) {
-            group = New<RadioGroup>(context, switcher);
-            groups.push_back(group);
-          } else {
-            group = groups.back();
+          // The first valid option need not be at index zero.
+          if (last_switch != option.the_switch) {
+            groups.push_back(New<RadioGroup>(context, switcher));
+            last_switch = option.the_switch;
           }
-          Append(group->CreateOption(option, option.option_index));
+          Append(groups.back()->CreateOption(option, option.option_index));
         }
         return Switches::kContinue;
       });

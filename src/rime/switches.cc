@@ -15,6 +15,8 @@ Switches::SwitchOption Switches::FindOptionFromConfigItem(
     size_t switch_index,
     function<FindResult(SwitchOption option)> callback) {
   auto the_switch = As<ConfigMap>(*item);
+  if (!the_switch)
+    return {};
   auto name = item["name"];
   auto options = item["options"];
   if (name.IsValue()) {
@@ -24,11 +26,13 @@ Switches::SwitchOption Switches::FindOptionFromConfigItem(
     };
     if (callback(option) == kFound)
       return option;
-  } else if (options.IsList()) {
-    for (size_t option_index = 0; option_index < options.size();
-         ++option_index) {
+  } else if (auto list = As<ConfigList>(*options)) {
+    for (size_t option_index = 0; option_index < list->size(); ++option_index) {
+      auto value = list->GetValueAt(option_index);
+      if (!value)
+        continue;
       SwitchOption option{
-          the_switch,        kRadioGroup,  options[option_index].ToString(),
+          the_switch,        kRadioGroup,  value->str(),
           reset_value(item), switch_index, option_index,
       };
       if (callback(option) == kFound)
@@ -75,35 +79,33 @@ Switches::SwitchOption Switches::ByIndex(size_t switch_index) {
 }
 
 Switches::SwitchOption Switches::Cycle(const SwitchOption& current) {
-  if (auto options = As<ConfigList>(current.the_switch->Get("options"))) {
-    size_t next_option_index = (current.option_index + 1) % options->size();
-    if (next_option_index != current.option_index) {
-      return {
-          current.the_switch,
-          current.type,
-          options->GetValueAt(next_option_index)->str(),
-          current.reset_value,
-          current.switch_index,
-          next_option_index,
-      };
+  if (!current.found())
+    return {};
+  auto options = As<ConfigList>(current.the_switch->Get("options"));
+  if (!options || current.option_index >= options->size())
+    return {};
+  // Keep the original indices so labels and reset values stay aligned.
+  size_t index = current.option_index;
+  while ((index = (index + 1) % options->size()) != current.option_index) {
+    if (auto value = options->GetValueAt(index)) {
+      return {current.the_switch,  current.type,         value->str(),
+              current.reset_value, current.switch_index, index};
     }
   }
   return {};
 }
 
 Switches::SwitchOption Switches::Reset(const SwitchOption& current) {
+  if (!current.found())
+    return {};
   size_t default_state = (current.reset_value >= 0) ? current.reset_value : 0;
   if (auto options = As<ConfigList>(current.the_switch->Get("options"))) {
-    if (default_state >= options->size() ||
-        default_state == current.option_index)
+    auto value = options->GetValueAt(default_state);
+    if (!value || default_state == current.option_index)
       return {};
     return {
-        current.the_switch,
-        current.type,
-        options->GetValueAt(default_state)->str(),
-        current.reset_value,
-        current.switch_index,
-        default_state,
+        current.the_switch,  current.type,         value->str(),
+        current.reset_value, current.switch_index, default_state,
     };
   }
   return {};
@@ -112,10 +114,15 @@ Switches::SwitchOption Switches::Reset(const SwitchOption& current) {
 Switches::SwitchOption Switches::FindRadioGroupOption(
     an<ConfigMap> the_switch,
     function<FindResult(SwitchOption option)> callback) {
+  if (!the_switch)
+    return {};
   if (auto options = As<ConfigList>(the_switch->Get("options"))) {
     for (size_t j = 0; j < options->size(); ++j) {
+      auto value = options->GetValueAt(j);
+      if (!value)
+        continue;
       SwitchOption option{
-          the_switch, kRadioGroup, options->GetValueAt(j)->str(),
+          the_switch, kRadioGroup, value->str(),
           0,  // unknown
           0,  // unknown
           j,
@@ -143,22 +150,17 @@ StringSlice Switches::GetStateLabel(an<ConfigMap> the_switch,
   if (!the_switch)
     return {nullptr, 0};
   auto states = As<ConfigList>(the_switch->Get("states"));
-  if (!states || states->size() <= state_index) {
+  auto state = states ? states->GetValueAt(state_index) : nullptr;
+  if (!state)
     return {nullptr, 0};
-  }
   if (abbreviated) {
-    auto abbrev = As<ConfigList>(the_switch->Get("abbrev"));
-    if (abbrev && abbrev->size() > state_index) {
-      auto value = abbrev->GetValueAt(state_index);
-      return {value->str().c_str(), value->str().length()};
-    } else {
-      auto value = states->GetValueAt(state_index);
-      return {value->str().c_str(), first_unicode_byte_length(value->str())};
+    if (auto abbrev = As<ConfigList>(the_switch->Get("abbrev"))) {
+      if (auto value = abbrev->GetValueAt(state_index))
+        return {value->str().c_str(), value->str().length()};
     }
-  } else {
-    auto value = states->GetValueAt(state_index);
-    return {value->str().c_str(), value->str().length()};
+    return {state->str().c_str(), first_unicode_byte_length(state->str())};
   }
+  return {state->str().c_str(), state->str().length()};
 }
 
 StringSlice Switches::GetStateLabel(const string& option_name,
