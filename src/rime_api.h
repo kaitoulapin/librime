@@ -542,9 +542,10 @@ typedef struct RIME_FLAVORED(rime_api_t) {
   void (*get_staging_dir_s)(char* dir, size_t buffer_size);
   void (*get_sync_dir_s)(char* dir, size_t buffer_size);
 
-  //! highlight a selection without committing
+  //! Highlight an existing zero-based candidate without committing.
+  //! Return false if the index is absent or the highlight did not move.
   Bool (*highlight_candidate)(RimeSessionId session_id, size_t index);
-  //! highlight a selection without committing
+  //! Same for a page-relative index. Unused slots on the last page fail.
   Bool (*highlight_candidate_on_current_page)(RimeSessionId session_id,
                                               size_t index);
 

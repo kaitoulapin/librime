@@ -1077,13 +1077,13 @@ static Bool RimeFreeCandidatePreview(RimeCandidatePreview* preview) {
 }
 
 static Bool RimeHighlightCandidate(RimeSessionId session_id, size_t index) {
-  return (Bool)do_with_candidate(session_id, index, &Context::Highlight);
+  return (Bool)do_with_candidate(session_id, index, &Context::HighlightExact);
 }
 
 static Bool RimeHighlightCandidateOnCurrentPage(RimeSessionId session_id,
                                                 size_t index) {
   return (Bool)do_with_candidate_on_current_page(session_id, index,
-                                                 &Context::Highlight);
+                                                 &Context::HighlightExact);
 }
 
 RIME_DEPRECATED Bool RimeSelectCandidate(RimeSessionId session_id,

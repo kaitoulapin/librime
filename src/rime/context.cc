@@ -131,10 +131,20 @@ bool Context::Select(size_t index) {
 }
 
 bool Context::Highlight(size_t index) {
+  return HighlightImpl(index, true);
+}
+
+bool Context::HighlightExact(size_t index) {
+  return HighlightImpl(index, false);
+}
+
+bool Context::HighlightImpl(size_t index, bool clamp) {
   if (composition_.empty() || !composition_.back().menu)
     return false;
   Segment& seg(composition_.back());
   size_t candidate_count = seg.menu->Prepare(index + 1);
+  if (!clamp && index >= candidate_count)
+    return false;
   size_t new_index =
       candidate_count > 0 ? (std::min)(candidate_count - 1, index) : 0;
   size_t previous_index = seg.selected_index;

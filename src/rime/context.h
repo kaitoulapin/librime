@@ -48,8 +48,10 @@ class RIME_DLL Context {
 
   // return false if there is no candidate at index
   bool Select(size_t index);
-  // return false if the selected index has not changed
+  // Navigation may stop at the last available candidate.
   bool Highlight(size_t index);
+  // Direct requests must identify an existing candidate.
+  bool HighlightExact(size_t index);
   bool DeleteCandidate(size_t index);
   // return false if there's no candidate for current segment
   bool ConfirmCurrentSelection();
@@ -98,6 +100,7 @@ class RIME_DLL Context {
   KeyEventNotifier& unhandled_key_notifier() { return unhandled_key_notifier_; }
 
  private:
+  bool HighlightImpl(size_t index, bool clamp);
   string GetSoftCursor() const;
 
   string input_;
