@@ -115,6 +115,12 @@ compression support fails the build instead of silently disabling it. This keeps
 existing compressed user dictionaries readable. The compression regression
 test checks actual compacted table size and reads the database through CacheDb.
 
+System dependency mode also requires a Snappy-enabled LevelDB for compressed
+user-dictionary compatibility. MSYS2's official LevelDB package explicitly
+disables Snappy; the MinGW CI system-dependency job builds pinned LevelDB 1.23
+with the distribution's Snappy library in its fresh CI prefix instead of
+installing or overwriting the incompatible package.
+
 UBSan's virtual-table checks require a LevelDB built with RTTI. Managed mode
 enables RTTI in the same recipe only for UBSan; system mode requires an
 RTTI-enabled LevelDB from the configured dependency prefix.
