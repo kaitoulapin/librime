@@ -108,9 +108,10 @@ mode pass their directory explicitly when running tests, for example
 
 
 Managed builds require Snappy 1.2.2 support in LevelDB 1.23. The repository
-recipe uses a C++ link check against the exact managed Snappy package and
-rejects builds without working compression; the upstream C link check can
-incorrectly disable compression when Snappy is linked statically. This keeps
+recipe requires the exact managed Snappy package and builds a C++ link probe
+in the same configuration as LevelDB. This avoids optional C-link detection
+and multi-configuration try-compile CRT mismatches. Missing or incompatible
+compression support fails the build instead of silently disabling it. This keeps
 existing compressed user dictionaries readable. The compression regression
 test checks actual compacted table size and reads the database through CacheDb.
 
