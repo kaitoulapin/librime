@@ -107,8 +107,15 @@ mode pass their directory explicitly when running tests, for example
 | `--rime_data_dir=NAME`, `--rime_plugins_dir=NAME` | `rime-data`, `rime-plugins` | Runtime directory names compiled into the library and metadata. |
 
 
+Managed builds require Snappy 1.2.2 support in LevelDB 1.23. The repository
+recipe uses a C++ link check against the exact managed Snappy package and
+rejects builds without working compression; the upstream C link check can
+incorrectly disable compression when Snappy is linked statically. This keeps
+existing compressed user dictionaries readable. The compression regression
+test checks actual compacted table size and reads the database through CacheDb.
+
 UBSan's virtual-table checks require a LevelDB built with RTTI. Managed mode
-uses the repo's RTTI-enabled recipe only for UBSan; system mode requires an
+enables RTTI in the same recipe only for UBSan; system mode requires an
 RTTI-enabled LevelDB from the configured dependency prefix.
 
 There is no environment-variable compatibility layer for the old CMake and
