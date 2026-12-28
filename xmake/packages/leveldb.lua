@@ -8,7 +8,7 @@ package("leveldb")
     add_versions("1.23", "9a37f8a6174f09bd622bc723b55881dc541cd50747cbd08831c2a82d620f6d76")
     -- Include this in the package identity to invalidate previously cached
     -- archives that could silently have been built without compression.
-    add_configs("rime_required_snappy", {description = "Require Snappy compression", default = true, type = "boolean"})
+    add_configs("rime_snappy_native_probe", {description = "Require Snappy with native target link validation", default = true, type = "boolean"})
     add_configs("rime_rtti", {description = "Generate LevelDB RTTI for UBSan", default = false, type = "boolean"})
     add_deps("cmake", {kind = "binary"})
     add_deps("snappy 1.2.2", {system = false, configs = {shared = false}})
@@ -23,34 +23,39 @@ package("leveldb")
     end)
 
     on_install(function (package)
-        assert(package:config("rime_required_snappy"), "managed LevelDB requires Snappy")
+        assert(package:config("rime_snappy_native_probe"), "managed LevelDB requires Snappy")
         local function replace(file, from, to)
             assert(io.readfile(file):find(from, 1, true),
                 "LevelDB 1.23 recipe no longer matches " .. file)
             io.replace(file, from, to, {plain = true})
         end
         local cmake_file = "CMakeLists.txt"
-        replace(cmake_file, [[check_library_exists(snappy snappy_compress "" HAVE_SNAPPY)]], [=[
+        -- The package is mandatory, not an optional system feature. Avoid
+        -- try_compile: Visual Studio may probe a Debug configuration against
+        -- a Release archive. An actual build target shares LevelDB's mode,
+        -- architecture, toolchain and runtime and fails at build time if the
+        -- compression symbols cannot link.
+        io.writefile("rime_snappy_probe.cc", [[
+#include <snappy.h>
+#include <cstring>
+
+int main() {
+    const char input[] = "rime";
+    char compressed[64];
+    char restored[sizeof(input)];
+    size_t size = sizeof(compressed);
+    snappy::RawCompress(input, sizeof(input), compressed, &size);
+    return !snappy::RawUncompress(compressed, size, restored) ||
+           std::memcmp(input, restored, sizeof(input)) != 0;
+}
+]])
+        replace(cmake_file, [[check_library_exists(snappy snappy_compress "" HAVE_SNAPPY)]], [[
 find_package(Snappy CONFIG REQUIRED PATHS "${RIME_SNAPPY_ROOT}"
   NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
-include(CMakePushCheckState)
-cmake_push_check_state(RESET)
-set(CMAKE_REQUIRED_LIBRARIES Snappy::snappy)
-include(CheckCXXSourceCompiles)
-check_cxx_source_compiles([[
-#include <snappy.h>
-#include <string>
-int main() {
-  std::string output;
-  snappy::Compress("rime", 4, &output);
-  return output.empty();
-}
-]] HAVE_SNAPPY)
-cmake_pop_check_state()
-if(NOT HAVE_SNAPPY)
-  message(FATAL_ERROR "Rime requires working C++ Snappy compression")
-endif()
-]=])
+set(HAVE_SNAPPY ON)
+add_executable(rime_snappy_probe rime_snappy_probe.cc)
+target_link_libraries(rime_snappy_probe PRIVATE Snappy::snappy)
+]])
         replace(cmake_file, "target_link_libraries(leveldb snappy)",
             "target_link_libraries(leveldb Snappy::snappy)")
         replace("cmake/leveldbConfig.cmake.in", "@PACKAGE_INIT@", [[@PACKAGE_INIT@
@@ -72,6 +77,8 @@ find_dependency(Snappy CONFIG)]])
         local snappy = assert(package:dep("snappy"), "missing managed Snappy package")
         import("package.tools.cmake").install(package, {
             "-DCMAKE_BUILD_TYPE=" .. (package:is_debug() and "Debug" or "Release"),
+            "-DCMAKE_TRY_COMPILE_CONFIGURATION=" .. (package:is_debug() and "Debug" or "Release"),
+            "-DCMAKE_POLICY_DEFAULT_CMP0091=NEW",
             "-DLEVELDB_BUILD_TESTS=OFF",
             "-DLEVELDB_BUILD_BENCHMARKS=OFF",
             "-DBUILD_SHARED_LIBS=" .. (package:config("shared") and "ON" or "OFF"),

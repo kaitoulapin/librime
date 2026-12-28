@@ -6,7 +6,7 @@ if is_config("deps", "managed") then
     -- a precompiled library from another ABI is never substituted.
     includes("packages/leveldb.lua")
     add_requires("leveldb 1.23", {system = false, configs = {
-        shared = false, rime_required_snappy = true, rime_rtti = has_config("ubsan")}})
+        shared = false, rime_snappy_native_probe = true, rime_rtti = has_config("ubsan")}})
     add_requires("yaml-cpp 0.9.0", {configs = {shared = false}})
     add_requires("marisa v0.3.1", {configs = {shared = false}})
     add_requires("opencc 1.4.2", {system = false, configs = {shared = false}})
