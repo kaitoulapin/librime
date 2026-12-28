@@ -239,7 +239,10 @@ jobs:
             mingw-w64-ucrt-x86_64-boost
             mingw-w64-ucrt-x86_64-gtest
             mingw-w64-ucrt-x86_64-yaml-cpp
-            mingw-w64-ucrt-x86_64-leveldb
+            curl
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-snappy
             mingw-w64-ucrt-x86_64-marisa
             mingw-w64-ucrt-x86_64-opencc
             mingw-w64-ucrt-x86_64-utf8cpp
@@ -252,6 +255,33 @@ jobs:
           repository: ${{ inputs.repository }}
       - name: Configure build metadata
         run: echo "git_ref_name=$(git describe --always)" >> "$GITHUB_ENV"
+      - name: Build Snappy-enabled LevelDB for the MinGW system prefix
+        run: |
+          set -euo pipefail
+          # MSYS2's LevelDB PKGBUILD explicitly disables Snappy. Keep the
+          # system-dependency test, but provision a compatible LevelDB from
+          # the same pinned upstream source used by the managed package.
+          if pacman -Q mingw-w64-ucrt-x86_64-leveldb >/dev/null 2>&1; then
+            echo "Refusing to overwrite a package-managed LevelDB" >&2
+            exit 1
+          fi
+          workdir="$(mktemp -d)"
+          trap 'rm -rf -- "$workdir"' EXIT
+          curl --fail --location --retry 3 \
+            https://github.com/google/leveldb/archive/refs/tags/1.23.tar.gz \
+            --output "$workdir/leveldb.tar.gz"
+          printf '%s  %s\n' \
+            9a37f8a6174f09bd622bc723b55881dc541cd50747cbd08831c2a82d620f6d76 \
+            "$workdir/leveldb.tar.gz" | sha256sum --check -
+          tar -xf "$workdir/leveldb.tar.gz" -C "$workdir"
+          cmake -S "$(cygpath -m "$workdir/leveldb-1.23")" \
+            -B "$(cygpath -m "$workdir/build")" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=14 \
+            -DCMAKE_INSTALL_PREFIX="$(cygpath -m "$MINGW_PREFIX")" \
+            -DLEVELDB_BUILD_TESTS=OFF -DLEVELDB_BUILD_BENCHMARKS=OFF \
+            -DBUILD_SHARED_LIBS=ON -DHAVE_SNAPPY=ON
+          cmake --build "$(cygpath -m "$workdir/build")" --parallel 4
+          cmake --install "$(cygpath -m "$workdir/build")"
       - name: Build and test with system dependencies
         run: |
           xmake f -p mingw -m release --deps=system --toolchain=mingw \
