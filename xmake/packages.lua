@@ -4,12 +4,9 @@ if is_config("deps", "managed") then
     -- Keep these versions aligned with the revisions documented in doc/build.md.
     -- Packages are built from source for the active toolchain, runtime and mode;
     -- a precompiled library from another ABI is never substituted.
-    if has_config("ubsan") then
-        includes("packages/leveldb-ubsan.lua")
-        add_requires("leveldb 1.23", {system = false, configs = {shared = false, rime_rtti = true}})
-    else
-        add_requires("leveldb 1.23", {configs = {shared = false}})
-    end
+    includes("packages/leveldb.lua")
+    add_requires("leveldb 1.23", {system = false, configs = {
+        shared = false, rime_required_snappy = true, rime_rtti = has_config("ubsan")}})
     add_requires("yaml-cpp 0.9.0", {configs = {shared = false}})
     add_requires("marisa v0.3.1", {configs = {shared = false}})
     add_requires("opencc 1.4.2", {system = false, configs = {shared = false}})
