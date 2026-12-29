@@ -50,10 +50,18 @@ else()
 endif()
 ]], {plain = true})
         if package:is_cross() then
-            -- Generate dictionaries with a native opencc_dict, not the target tool.
+            -- Dictionary generation needs both native OpenCC tools, not target binaries.
             local host = package:dep("opencc")
-            local exe = is_subhost("windows") and "opencc_dict.exe" or "opencc_dict"
-            local host_dict = path.unix(host:installdir("bin", exe))
+            local suffix = is_subhost("windows") and ".exe" or ""
+            local host_dict = path.unix(host:installdir("bin", "opencc_dict" .. suffix))
+            local host_opencc = path.unix(host:installdir("bin", "opencc" .. suffix))
+            assert(os.isfile(host_dict) and os.isfile(host_opencc),
+                "cross-compiling OpenCC requires host opencc_dict and opencc")
+            local converter = [[--opencc $<TARGET_FILE:${OPENCC_BIN}>]]
+            assert(io.readfile("data/CMakeLists.txt"):find(converter, 1, true),
+                "OpenCC recipe no longer matches the generated phrase command")
+            io.replace("data/CMakeLists.txt", converter,
+                "--opencc \"" .. host_opencc .. "\"", {plain = true})
             for _, indent in ipairs({"      ", "        "}) do
                 io.replace("data/CMakeLists.txt",
                     "COMMAND\n" .. indent .. "${OPENCC_DICT_BIN}",
