@@ -186,8 +186,12 @@ updated or patched by Xmake. If it is incomplete, finish it (including Lua's
 Xmake applies the C++ export patch to managed Charcode sources. For a local
 Charcode checkout that needs the patch, apply
 `xmake/patches/charcode-cxx-export.patch` yourself. Charcode enables Boost.Asio
-and Boost.Locale in managed mode. In system mode, provide the Asio headers
-and Boost.Locale for the same toolchain and architecture.
+and Boost.Locale in managed mode. On Android, the managed Charcode build
+selects GNU libiconv 1.18 explicitly: both the header and archive come from
+the target package. This avoids mixing the NDK's API-28 iconv declarations
+with an external archive when targeting older Android versions. Other managed
+Boost builds retain the standard package recipe. In system mode, provide the
+Asio headers and Boost.Locale for the same toolchain and architecture.
 
 Use `--modular_plugins=y` instead of `--merged_plugins=y` for separate plugin
 libraries on Unix. To prefetch without configuring or building, run

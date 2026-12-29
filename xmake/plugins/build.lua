@@ -42,7 +42,13 @@ if is_config("deps", "managed") then
         boost_configs.asio = true
         boost_configs.locale = true
     end
-    add_requires("boost 1.92.0", {configs = boost_configs})
+    if is_plat("android") and boost_configs.locale then
+        includes("../packages/boost-android.lua")
+        add_requires("rime-boost-android 1.92.0", {alias = "boost", system = false,
+                                                   configs = {shared = false}})
+    else
+        add_requires("boost 1.92.0", {configs = boost_configs})
+    end
 end
 
 rule("rime.plugin_sources")
