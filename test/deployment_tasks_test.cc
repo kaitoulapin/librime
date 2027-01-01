@@ -13,6 +13,7 @@
 #include <rime/deployer.h>
 #include <rime/lever/deployment_tasks.h>
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -494,11 +495,13 @@ TEST_F(RimeConfigTimestampTest, MessagePackAutoMaintenanceIsIndependent) {
   ASSERT_TRUE(current.LoadFromFile(path(config_path)));
   EXPECT_TRUE(current.GetList("schema_list"));
   EXPECT_FALSE(current.HasKey("legacy"));
-  // The filesystem root mtime can advance for unrelated user files. Set both
-  // source roots to an older time so the cache condition is deterministic.
-  const auto older = fs::last_write_time(marker) - std::chrono::seconds(2);
-  fs::last_write_time(user, older);
-  fs::last_write_time(shared, older);
+  // Directory timestamp setters are not portable (notably MinGW). Move the
+  // regular readiness marker past the newest source timestamp instead.
+  const auto newest =
+      (std::max)({fs::last_write_time(marker), fs::last_write_time(user),
+                  fs::last_write_time(shared),
+                  fs::last_write_time(shared / "default.yaml")});
+  fs::last_write_time(marker, newest + std::chrono::seconds(2));
   EXPECT_FALSE(api_->start_maintenance(False));
   api_->join_maintenance_thread();
 
