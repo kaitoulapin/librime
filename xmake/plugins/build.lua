@@ -67,7 +67,8 @@ rule("rime.plugin_sources")
         local opts, lua_opts = {}, {}
         if not target:is_plat("windows") then
             -- Keep third-party warnings without promoting them to first-party errors.
-            opts.cxflags = "-Wno-error=return-type -Wno-error=implicit-fallthrough -Wno-error=format=2 -Wno-error=delete-non-virtual-dtor"
+            opts.cxflags = "-Wno-error=return-type -Wno-error=implicit-fallthrough -Wno-error=format=2"
+            opts.cxxflags = "-Wno-error=delete-non-virtual-dtor"
             lua_opts.cflags = "-Wno-format-nonliteral -Wno-implicit-fallthrough"
         end
         if target:is_plat("windows", "mingw") then
