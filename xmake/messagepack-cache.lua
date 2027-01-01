@@ -19,7 +19,7 @@ rule("rime.messagepack_cache")
         assert(cargo, "Cargo is required to build the MessagePack cache")
         local dir = path.absolute(path.join(get_config("builddir"), "config-cache-rust"))
         os.vrunv(cargo.program, {"build", "--locked", "--release", "--manifest-path",
-            path.join(os.projectdir(), "rust/config-cache/Cargo.toml"),
+            path.join(os.projectdir(), "src-rs/config-cache/Cargo.toml"),
             "--target", "x86_64-pc-windows-msvc", "--target-dir", dir},
             {envs = {RUSTFLAGS = "-C target-feature=+crt-static"}})
     end)

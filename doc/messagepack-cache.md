@@ -5,7 +5,7 @@ language. It is disabled in ordinary builds.
 
     xmake f -p windows -a x64 -m release --toolchain=msvc --messagepack_cache=y --merged_plugins=y --tests=y -y
     xmake build rime_test
-    cargo test --locked --manifest-path rust/config-cache/Cargo.toml
+    cargo test --locked --manifest-path src-rs/config-cache/Cargo.toml
     xmake test
 
 The experiment currently supports Windows x64 MSVC shared-library release
@@ -40,6 +40,10 @@ builds; other toolchains are deliberately rejected when enabled. The default
 - The existing logical resource names, public C API, configuration API and
   dictionary formats remain unchanged. A Rust static library and generated CXX
   bridge are internal to librime.
+  The Rust crate lives under `src-rs/config-cache`; `model.rs`, `codec.rs`
+  and `storage.rs` are safe Rust independent of CXX. Only `ffi.rs` owns
+  the wire conversion and CXX bridge. Encoding borrows scalar buffers, and
+  decoding moves owned buffers directly into the destination vector.
 
 ## Validation and limitations
 

@@ -22,4 +22,4 @@ node_modules/
 *.7z
 .DS_Store
 
-/rust/config-cache/target/
+/src-rs/config-cache/target/

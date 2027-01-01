@@ -4,7 +4,7 @@
 #include <rime/config/config_types.h>
 #include <sstream>
 #include <stdexcept>
-#include "rime-config-cache/src/lib.rs.h"
+#include "rime-config-cache/src/ffi.rs.h"
 
 namespace rime {
 namespace {

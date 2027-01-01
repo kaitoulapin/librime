@@ -1,39 +1,15 @@
-use std::{
-    fs::File,
-    io::{Read, Write},
-    path::Path,
+//! Bounded MessagePack codec and versioned CRC-32 envelope.
+
+use crate::{
+    Result,
+    model::{Node, NodeRef},
 };
 
-#[allow(unsafe_code)]
-#[cxx::bridge(namespace = "rime::cache")]
-mod ffi {
-    enum Kind {
-        Null,
-        Scalar,
-        List,
-        Map,
-    }
-
-    struct Node {
-        kind: Kind,
-        count: u32,
-        bytes: Vec<u8>,
-    }
-
-    extern "Rust" {
-        fn write_cache(path: &str, nodes: &[Node]) -> Result<()>;
-        fn read_cache(path: &str) -> Result<Vec<Node>>;
-    }
-}
-
-use ffi::{Kind, Node};
-
 const MAGIC: &[u8; 8] = b"RIMEMP\x01\0";
-const HEADER: usize = 20;
-const MAX_BYTES: usize = 64 * 1024 * 1024;
+pub(crate) const HEADER: usize = 20;
+pub(crate) const MAX_BYTES: usize = 64 * 1024 * 1024;
 const MAX_NODES: usize = 2_000_000;
 const MAX_DEPTH: usize = 128;
-type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 fn check_depth(depth: usize) -> Result<()> {
     if depth > MAX_DEPTH {
@@ -43,34 +19,33 @@ fn check_depth(depth: usize) -> Result<()> {
 }
 
 // ConfigValue and map keys are byte strings, never coerced to numeric/bool types.
-fn encode_node(
-    nodes: &mut std::slice::Iter<'_, Node>,
+fn encode_node<'a>(
+    nodes: &mut impl Iterator<Item = Result<NodeRef<'a>>>,
     out: &mut Vec<u8>,
     depth: usize,
 ) -> Result<()> {
     check_depth(depth)?;
-    let node = nodes.next().ok_or("incomplete node tree")?;
-    match node.kind {
-        Kind::Null => rmp::encode::write_nil(out)?,
-        Kind::Scalar => rmp::encode::write_bin(out, &node.bytes)?,
-        Kind::List => {
-            rmp::encode::write_array_len(out, node.count)?;
-            for _ in 0..node.count {
+    let node = nodes.next().transpose()?.ok_or("incomplete node tree")?;
+    match node {
+        NodeRef::Null => rmp::encode::write_nil(out)?,
+        NodeRef::Scalar(bytes) => rmp::encode::write_bin(out, bytes)?,
+        NodeRef::List(count) => {
+            rmp::encode::write_array_len(out, count)?;
+            for _ in 0..count {
                 encode_node(nodes, out, depth + 1)?;
             }
         }
-        Kind::Map => {
-            rmp::encode::write_map_len(out, node.count)?;
-            for _ in 0..node.count {
-                let key = nodes.next().ok_or("missing map key")?;
-                if key.kind != Kind::Scalar {
+        NodeRef::Map(count) => {
+            rmp::encode::write_map_len(out, count)?;
+            for _ in 0..count {
+                let key = nodes.next().transpose()?.ok_or("missing map key")?;
+                let NodeRef::Scalar(bytes) = key else {
                     return Err("invalid map key".into());
-                }
-                rmp::encode::write_bin(out, &key.bytes)?;
+                };
+                rmp::encode::write_bin(out, bytes)?;
                 encode_node(nodes, out, depth + 1)?;
             }
         }
-        _ => return Err("unknown node kind".into()),
     }
     if out.len() > MAX_BYTES {
         return Err("cache byte limit exceeded".into());
@@ -78,12 +53,12 @@ fn encode_node(
     Ok(())
 }
 
-struct Decoder<'a> {
+struct Decoder<'a, T> {
     input: &'a [u8],
-    nodes: Vec<Node>,
+    nodes: Vec<T>,
 }
 
-impl<'a> Decoder<'a> {
+impl<'a, T: From<Node>> Decoder<'a, T> {
     fn take(&mut self, count: usize) -> Result<&'a [u8]> {
         let (head, tail) = self
             .input
@@ -93,11 +68,11 @@ impl<'a> Decoder<'a> {
         Ok(head)
     }
 
-    fn push(&mut self, kind: Kind, count: u32, bytes: Vec<u8>) -> Result<()> {
+    fn push(&mut self, node: Node) -> Result<()> {
         if self.nodes.len() >= MAX_NODES {
             return Err("cache node limit exceeded".into());
         }
-        self.nodes.push(Node { kind, count, bytes });
+        self.nodes.push(node.into());
         Ok(())
     }
 
@@ -130,32 +105,36 @@ impl<'a> Decoder<'a> {
         use rmp::Marker::*;
         check_depth(depth)?;
         let marker = self.marker()?;
-        let (kind, count) = match marker {
-            Null => return self.push(Kind::Null, 0, Vec::new()),
+        let (is_map, count) = match marker {
+            Null => return self.push(Node::Null),
             Bin8 | Bin16 | Bin32 => {
                 let bytes = self.scalar(marker)?;
-                return self.push(Kind::Scalar, 0, bytes);
+                return self.push(Node::Scalar(bytes));
             }
-            FixArray(n) => (Kind::List, u32::from(n)),
-            Array16 => (Kind::List, self.length(2)?),
-            Array32 => (Kind::List, self.length(4)?),
-            FixMap(n) => (Kind::Map, u32::from(n)),
-            Map16 => (Kind::Map, self.length(2)?),
-            Map32 => (Kind::Map, self.length(4)?),
+            FixArray(n) => (false, u32::from(n)),
+            Array16 => (false, self.length(2)?),
+            Array32 => (false, self.length(4)?),
+            FixMap(n) => (true, u32::from(n)),
+            Map16 => (true, self.length(2)?),
+            Map32 => (true, self.length(4)?),
             _ => return Err("unsupported MessagePack type".into()),
         };
-        let minimum = if kind == Kind::Map { 2 } else { 1 };
+        let minimum = if is_map { 2 } else { 1 };
         if count as usize > self.input.len() / minimum
             || count as usize > (MAX_NODES - self.nodes.len()) / minimum
         {
             return Err("invalid collection length".into());
         }
-        self.push(kind, count, Vec::new())?;
+        self.push(if is_map {
+            Node::Map(count)
+        } else {
+            Node::List(count)
+        })?;
         for _ in 0..count {
-            if kind == Kind::Map {
+            if is_map {
                 let marker = self.marker()?;
                 let key = self.scalar(marker)?;
-                self.push(Kind::Scalar, 0, key)?;
+                self.push(Node::Scalar(key))?;
             }
             self.node(depth + 1)?;
         }
@@ -163,14 +142,15 @@ impl<'a> Decoder<'a> {
     }
 }
 
-fn encode(nodes: &[Node]) -> Result<Vec<u8>> {
+pub(crate) fn encode<'a>(
+    mut nodes: impl ExactSizeIterator<Item = Result<NodeRef<'a>>>,
+) -> Result<Vec<u8>> {
     if nodes.len() > MAX_NODES {
         return Err("cache node limit exceeded".into());
     }
     let mut payload = Vec::new();
-    let mut iter = nodes.iter();
-    encode_node(&mut iter, &mut payload, 0)?;
-    if iter.next().is_some() {
+    encode_node(&mut nodes, &mut payload, 0)?;
+    if nodes.next().is_some() {
         return Err("trailing nodes".into());
     }
     let mut result = Vec::with_capacity(HEADER + payload.len());
@@ -181,7 +161,10 @@ fn encode(nodes: &[Node]) -> Result<Vec<u8>> {
     Ok(result)
 }
 
-fn decode(bytes: &[u8]) -> Result<Vec<Node>> {
+/// Convert each decoded node directly into the destination representation.
+/// This fills the returned vector without an intermediate vector or copying
+/// scalar bytes.
+pub(crate) fn decode<T: From<Node>>(bytes: &[u8]) -> Result<Vec<T>> {
     if bytes.len() < HEADER || &bytes[..8] != MAGIC {
         return Err("invalid cache version or header".into());
     }
@@ -203,75 +186,44 @@ fn decode(bytes: &[u8]) -> Result<Vec<Node>> {
     Ok(decoder.nodes)
 }
 
-fn write_cache(path: &str, nodes: &[Node]) -> Result<()> {
-    let bytes = encode(nodes)?;
-    let target = Path::new(path);
-    let parent = target.parent().ok_or("missing cache directory")?;
-    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
-    temporary.write_all(&bytes)?;
-    temporary.as_file().sync_all()?;
-    temporary.persist(target)?;
-    Ok(())
-}
-
-fn read_cache(path: &str) -> Result<Vec<Node>> {
-    let file = File::open(path)?;
-    let mut reader = file.take((HEADER + MAX_BYTES + 1) as u64);
-    let mut bytes = Vec::new();
-    reader.read_to_end(&mut bytes)?;
-    decode(&bytes)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn scalar(bytes: &[u8]) -> Node {
-        Node {
-            kind: Kind::Scalar,
-            count: 0,
-            bytes: bytes.to_vec(),
-        }
+        Node::Scalar(bytes.to_vec())
+    }
+
+    fn encode_tree(nodes: &[Node]) -> Result<Vec<u8>> {
+        encode(nodes.iter().map(|node| Ok(node.into())))
     }
 
     #[test]
     fn preserves_byte_strings_and_structure() {
         let tree = vec![
-            Node {
-                kind: Kind::Map,
-                count: 1,
-                bytes: vec![],
-            },
+            Node::Map(1),
             scalar(b"map/key"),
-            Node {
-                kind: Kind::List,
-                count: 3,
-                bytes: vec![],
-            },
+            Node::List(3),
             scalar(b"001"),
             scalar(&[0xff, 0, b'x']),
-            Node {
-                kind: Kind::Null,
-                count: 0,
-                bytes: vec![],
-            },
+            Node::Null,
         ];
-        let bytes = encode(&tree).unwrap();
-        let decoded = decode(&bytes).unwrap();
-        assert_eq!(encode(&decoded).unwrap(), bytes);
-        assert_eq!(decoded[4].bytes, [0xff, 0, b'x']);
+        let bytes = encode_tree(&tree).unwrap();
+        let decoded: Vec<Node> = decode(&bytes).unwrap();
+        assert_eq!(encode_tree(&decoded).unwrap(), bytes);
+        assert!(matches!(&decoded[4], Node::Scalar(bytes) if bytes == &[0xff, 0, b'x']));
         for end in 0..bytes.len() {
-            assert!(decode(&bytes[..end]).is_err());
+            assert!(decode::<Node>(&bytes[..end]).is_err());
         }
         let mut corrupt = bytes;
         *corrupt.last_mut().unwrap() ^= 1;
-        assert!(decode(&corrupt).is_err());
+        assert!(decode::<Node>(&corrupt).is_err());
     }
 
     #[test]
     fn rejects_invalid_tree() {
-        assert!(encode(&[]).is_err());
-        assert!(encode(&[scalar(b"a"), scalar(b"b")]).is_err());
+        assert!(encode_tree(&[]).is_err());
+        assert!(encode_tree(&[scalar(b"a"), scalar(b"b")]).is_err());
     }
 
     #[test]
@@ -290,24 +242,10 @@ mod tests {
             vec![0xdd, 0xff, 0xff, 0xff, 0xff], // impossible array length
             vec![0x81, 0xc0, 0xc0],             // null map key
         ] {
-            assert!(decode(&envelope(&malformed)).is_err());
+            assert!(decode::<Node>(&envelope(&malformed)).is_err());
         }
         let mut too_deep = vec![0x91; MAX_DEPTH + 1];
         too_deep.push(0xc0);
-        assert!(decode(&envelope(&too_deep)).is_err());
-    }
-
-    #[test]
-    fn invalid_write_leaves_existing_cache_intact() {
-        let directory = tempfile::tempdir().unwrap();
-        let target = directory.path().join("config.config.bin");
-        let name = target.to_str().unwrap();
-        write_cache(name, &[scalar(b"first")]).unwrap();
-        let original = std::fs::read(&target).unwrap();
-        assert!(write_cache(name, &[]).is_err());
-        assert_eq!(std::fs::read(&target).unwrap(), original);
-        write_cache(name, &[scalar(b"second")]).unwrap();
-        assert_eq!(read_cache(name).unwrap()[0].bytes, b"second");
-        assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+        assert!(decode::<Node>(&envelope(&too_deep)).is_err());
     }
 }
