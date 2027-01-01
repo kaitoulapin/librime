@@ -17,20 +17,23 @@ builds; other toolchains are deliberately rejected when enabled. The default
 - Source and editable configuration remain YAML, including patch/include
   directives. The ordinary compilation pipeline still uses yaml-cpp.
 - In the default staging location, compiled configurations are stored as
-  `rabbit-build/<id>.schema.bin` for schemas and `rabbit-build/<id>.config.bin`
-  for other compiled configurations, not `build/<resource>.yaml`. The explicit
-  type suffix avoids collisions with dictionary `.table.bin`, `.prism.bin`,
-  and `.reverse.bin` artifacts. An explicitly supplied staging directory is
-  honored. The old cache is not migrated or deleted; a separate readiness
-  marker belongs to the binary cache, not user.yaml. Previous experimental
-  `.rimec` caches are ignored and rebuilt from YAML sources, not deleted.
+  `build/<id>.schema.bin` for schemas and `build/<id>.config.bin` for other
+  compiled configurations, alongside the existing dictionary `.table.bin`,
+  `.prism.bin`, and `.reverse.bin` files. The explicit type suffix avoids
+  collisions. An explicitly supplied staging directory is honored. Existing
+  compiled YAML files are not modified or removed; the binary readiness marker
+  `.rabbit-cache-ready` is separate from the YAML deployment timestamp in
+  user.yaml. Earlier experimental `rabbit-build/` and `.rimec` caches are
+  ignored and rebuilt as needed from YAML sources, not deleted.
+  Dictionary files are shared; a switch between formats can rebuild spelling
+  (prism) indexes because their checksum includes the compiled schema bytes.
 - A versioned header stores magic bytes, little-endian payload length and
   CRC-32. The body is MessagePack with byte-string scalar values and map keys,
   arrays and maps. Scalars are never interpreted as numeric or boolean MP types.
   The C++ projection omits null children as the original YAML emitter does.
   Multiline scalars use a legacy in-memory YAML round trip before encoding to
-  retain its block-scalar clipping and line-break behavior (no YAML is written
-  to the cache directory).
+  retain its block-scalar clipping and line-break behavior (the MessagePack
+  compiler does not emit compiled YAML).
 - Rust uses bounded decoding, checks lengths, nesting and trailing data,
   validates the checksum and atomically replaces the cache via a temporary file.
   CRC-32 detects accidental corruption; it is not an authentication mechanism.

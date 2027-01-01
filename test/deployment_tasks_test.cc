@@ -192,9 +192,8 @@ class RimeConfigTimestampTest : public testing::Test {
 
   void ExpectStyle(int font_point, const char* layout) {
     Config config;
-    ASSERT_TRUE(
-        config.LoadFromFile(path(root_ / "user" / compiled_cache_directory() /
-                                 compiled_cache_filename("frontend.yaml"))));
+    ASSERT_TRUE(config.LoadFromFile(path(
+        root_ / "user" / "build" / compiled_cache_filename("frontend.yaml"))));
     EXPECT_EQ(config["style"]["font_point"].ToInt(), font_point);
     EXPECT_EQ(config["style"]["layout"].ToString(), layout);
   }
@@ -223,7 +222,7 @@ TEST_F(RimeConfigTimestampTest, SetupReplacesProfileAndNullInitReusesIt) {
   api_->deployer_initialize(nullptr);
   EXPECT_EQ(path("."), deployer.shared_data_dir);
   EXPECT_EQ(path(".") / "build", deployer.prebuilt_data_dir);
-  EXPECT_EQ(root_ / "next" / compiled_cache_directory(), deployer.staging_dir);
+  EXPECT_EQ(root_ / "next" / "build", deployer.staging_dir);
   EXPECT_EQ(root_ / "next/sync", deployer.sync_dir);
   EXPECT_EQ("unknown", deployer.user_id);
   EXPECT_TRUE(deployer.backup_config_files);
@@ -301,9 +300,8 @@ TEST_F(RimeConfigTimestampTest, PreservesUserSourceConfigurations) {
       EXPECT_EQ(fs::last_write_time(user), timestamp);
     EXPECT_FALSE(fs::exists(root_ / "user/trash" / name));
     Config compiled;
-    ASSERT_TRUE(
-        compiled.LoadFromFile(path(root_ / "user" / compiled_cache_directory() /
-                                   compiled_cache_filename(name))));
+    ASSERT_TRUE(compiled.LoadFromFile(
+        path(root_ / "user" / "build" / compiled_cache_filename(name))));
     EXPECT_EQ(compiled["value"].ToString(), "user");
   }
 }
@@ -312,8 +310,8 @@ TEST_F(RimeConfigTimestampTest, InvalidatesSameSecondEditsAndReusesCache) {
   using namespace std::chrono;
   const auto source = root_ / "shared/frontend.yaml";
   const auto patch = root_ / "user/frontend.custom.yaml";
-  const auto built = root_ / "user" / compiled_cache_directory() /
-                     compiled_cache_filename("frontend.yaml");
+  const auto built =
+      root_ / "user" / "build" / compiled_cache_filename("frontend.yaml");
   Write(
       source,
       "config_version: '1.0'\nstyle:\n  font_point: 12\n  layout: vertical\n");
@@ -409,8 +407,8 @@ TEST_F(RimeConfigTimestampTest, FailedMessagePackWriteKeepsChanges) {
 
 TEST_F(RimeConfigTimestampTest, MessagePackMatchesYamlAndRecoversCache) {
   const auto source = root_ / "shared/frontend.yaml";
-  const auto binary = root_ / "user" / compiled_cache_directory() /
-                      compiled_cache_filename("frontend.yaml");
+  const auto binary =
+      root_ / "user" / "build" / compiled_cache_filename("frontend.yaml");
   const auto yaml = root_ / "user" / "legacy.yaml";
   Write(source, R"(config_version: "1.0"
 style:
@@ -432,7 +430,8 @@ style:
   ASSERT_TRUE(Deploy());
   ASSERT_TRUE(fs::exists(binary));
   EXPECT_EQ(binary.filename(), "frontend.config.bin");
-  EXPECT_FALSE(fs::exists(root_ / "user" / "build"));
+  EXPECT_FALSE(fs::exists(root_ / "user" / "rabbit-build"));
+  EXPECT_FALSE(fs::exists(root_ / "user" / "build/frontend.yaml"));
   Config compiled;
   ASSERT_TRUE(compiled.LoadFromFile(path(binary)));
   Config original;
@@ -474,20 +473,27 @@ style:
 TEST_F(RimeConfigTimestampTest, MessagePackAutoMaintenanceIsIndependent) {
   const auto user = root_ / "user";
   const auto shared = root_ / "shared";
-  const auto old_build = user / "build";
-  const auto new_build = user / compiled_cache_directory();
-  ASSERT_TRUE(fs::create_directory(old_build));
-  Write(old_build / "default.yaml", "legacy: true\n");
+  const auto build = user / "build";
+  ASSERT_TRUE(fs::create_directory(build));
+  Write(build / "default.yaml", "legacy: true\n");
+  // A cache in the former experimental directory must not be selected.
+  const auto former_build = user / "rabbit-build";
+  ASSERT_TRUE(fs::create_directory(former_build));
+  Write(former_build / "default.config.bin", "old experimental cache");
   Write(user / "user.yaml", "var:\n  last_build_time: 1234\n");
   Write(shared / "default.yaml", "config_version: '1.0'\nschema_list: []\n");
-  const auto old_time = fs::last_write_time(old_build / "default.yaml");
+  const auto old_time = fs::last_write_time(build / "default.yaml");
 
   ASSERT_TRUE(api_->start_maintenance(False));
   api_->join_maintenance_thread();
-  const auto marker = new_build / ".rabbit-cache-ready";
-  const auto config_path = new_build / "default.config.bin";
+  const auto marker = build / ".rabbit-cache-ready";
+  const auto config_path = build / "default.config.bin";
   ASSERT_TRUE(fs::exists(marker));
   ASSERT_TRUE(fs::exists(config_path));
+  Config current;
+  ASSERT_TRUE(current.LoadFromFile(path(config_path)));
+  EXPECT_TRUE(current.GetList("schema_list"));
+  EXPECT_FALSE(current.HasKey("legacy"));
   // The filesystem root mtime can advance for unrelated user files. Set both
   // source roots to an older time so the cache condition is deterministic.
   const auto older = fs::last_write_time(marker) - std::chrono::seconds(2);
@@ -497,7 +503,7 @@ TEST_F(RimeConfigTimestampTest, MessagePackAutoMaintenanceIsIndependent) {
   api_->join_maintenance_thread();
 
   // Old experimental extensions must not prevent automatic deployment.
-  const auto former_cache = new_build / "default.rimec";
+  const auto former_cache = build / "default.rimec";
   ASSERT_TRUE(fs::copy_file(config_path, former_cache));
   const auto former_time = fs::last_write_time(former_cache);
   ASSERT_TRUE(fs::remove(config_path));
@@ -512,7 +518,11 @@ TEST_F(RimeConfigTimestampTest, MessagePackAutoMaintenanceIsIndependent) {
   Config repaired;
   ASSERT_TRUE(repaired.LoadFromFile(path(config_path)));
   EXPECT_TRUE(repaired.GetList("schema_list"));
-  EXPECT_EQ(fs::last_write_time(old_build / "default.yaml"), old_time);
+  EXPECT_EQ(fs::last_write_time(build / "default.yaml"), old_time);
+  Config legacy;
+  ASSERT_TRUE(legacy.LoadFromFile(path(build / "default.yaml")));
+  EXPECT_TRUE(legacy["legacy"].ToBool());
+  EXPECT_EQ(fs::file_size(former_build / "default.config.bin"), 22u);
 
   Config user_config;
   ASSERT_TRUE(user_config.LoadFromFile(path(user / "user.yaml")));

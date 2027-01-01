@@ -8,14 +8,6 @@ namespace rime {
 
 class ConfigItem;
 
-inline constexpr const char* compiled_cache_directory() {
-#ifdef RIME_MESSAGEPACK_CACHE
-  return "rabbit-build";
-#else
-  return "build";
-#endif
-}
-
 inline string compiled_cache_filename(string name) {
 #ifdef RIME_MESSAGEPACK_CACHE
   if (name.size() >= 5 && name.compare(name.size() - 5, 5, ".yaml") == 0) {
