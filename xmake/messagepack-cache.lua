@@ -37,7 +37,7 @@ rule("rime.messagepack_cache")
         target:data_set("rime.cache.triple", triple)
         target:data_set("rime.cache.dir", dir)
         target:data_set("rime.cache.archive", archive)
-        target:add("includedirs", path.join(dir, triple, "cxxbridge"))
+        target:add("includedirs", path.join(dir, triple, "include"))
         local static = target:kind() == "static"
         target:add("linkdirs", libdir, {public = static})
         target:add("links", "rime_config_cache", {public = static})
@@ -53,7 +53,7 @@ rule("rime.messagepack_cache")
         local triple = target:data("rime.cache.triple")
         local dir = target:data("rime.cache.dir")
         local key = triple:gsub("-", "_")
-        local envs = {}
+        local envs = {RIME_CACHE_INCLUDE_DIR = path.join(dir, triple, "include")}
         -- Xmake resolves the target compiler and VS SDK; let cc-rs compile the
         -- CXX bridge for that same architecture and C++ ABI.
         for _, tc in ipairs(target:toolchains()) do
