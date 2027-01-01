@@ -70,9 +70,10 @@ rule("rime.policy")
             end
         elseif not target:is_plat("windows") then
             target:add("cxflags",
-                "-Wall", "-Wextra", "-Wundef", "-Wnon-virtual-dtor",
-                "-Woverloaded-virtual", "-Werror=return-type",
-                "-Werror=implicit-fallthrough", "-Werror=format=2",
+                "-Wall", "-Wextra", "-Wundef", "-Werror=return-type",
+                "-Werror=implicit-fallthrough", "-Werror=format=2")
+            target:add("cxxflags",
+                "-Wnon-virtual-dtor", "-Woverloaded-virtual",
                 "-Werror=delete-non-virtual-dtor")
         end
         local asan = has_config("asan")
