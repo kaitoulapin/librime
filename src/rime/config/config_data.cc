@@ -13,6 +13,7 @@
 
 #include <yaml-cpp/yaml.h>
 
+#include <rime/config/compiled_cache.h>
 #include <rime/config/config_compiler.h>
 #include <rime/config/config_cow_ref.h>
 #include <rime/config/config_data.h>
@@ -78,6 +79,10 @@ bool ConfigData::LoadFromFile(const path& file_path, ConfigCompiler* compiler) {
       LOG(WARNING) << "nonexistent config file '" << file_path << "'.";
     return false;
   }
+#ifdef RIME_MESSAGEPACK_CACHE
+  if (!compiler && file_path.extension() == ".bin")
+    return read_compiled_cache(file_path, root);
+#endif
   LOG(INFO) << "loading config file '" << file_path << "'.";
   try {
     YAML::Node doc = YAML::LoadFile(file_path.string());
@@ -93,6 +98,15 @@ bool ConfigData::SaveToFile(const path& file_path) {
   if (file_path.empty())
     return false;
   LOG(INFO) << "saving config file '" << file_path << "'.";
+#ifdef RIME_MESSAGEPACK_CACHE
+  if (file_path.extension() == ".bin") {
+    if (!write_compiled_cache(file_path, root))
+      return false;
+    file_path_ = file_path;
+    modified_ = false;
+    return true;
+  }
+#endif
   std::ofstream out(file_path.c_str());
   if (!SaveToStream(out))
     return false;

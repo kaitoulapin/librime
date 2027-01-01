@@ -135,3 +135,8 @@ option("rime_plugins_dir")
     set_default("rime-plugins")
     set_description("Installed plugin directory name")
 option_end()
+
+option("messagepack_cache")
+    set_default(false)
+    set_description("Experimental Rust MessagePack compiled configuration cache")
+option_end()

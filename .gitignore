@@ -21,3 +21,5 @@ node_modules/
 *.pdb
 *.7z
 .DS_Store
+
+/src-rs/config-cache/target/
