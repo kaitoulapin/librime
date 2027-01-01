@@ -38,7 +38,7 @@ jobs:
             pkg update -f -r FreeBSD-ports
             pkg install -y -r FreeBSD-ports \
               git gmake pkgconf readline boost-libs leveldb marisa-trie \
-              zh-opencc yaml-cpp utf8cpp googletest cmake
+              zh-opencc yaml-cpp utf8cpp googletest cmake rust
             pkg info zh-opencc
 
             # The ports version is below librime's Xmake minimum.
@@ -57,6 +57,8 @@ jobs:
             freebsd-version
             test "$(uname -m)" = amd64
             clang --version
+            rustc --version
+            cargo --version
             test -f /usr/local/include/utf8cpp/utf8.h
             test -f /usr/local/share/opencc/t2s.json
 

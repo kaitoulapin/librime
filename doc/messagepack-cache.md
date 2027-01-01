@@ -1,16 +1,19 @@
 # Experimental compiled configuration cache
 
-This is an opt-in experiment, not a replacement for the Rime YAML configuration
-language. It is disabled in ordinary builds.
+This is an experimental compiled-cache format, not a replacement for the Rime
+YAML configuration language. Rabbit builds enable it by default.
 
     xmake f -p windows -a x64 -m release --toolchain=msvc --messagepack_cache=y --merged_plugins=y --tests=y -y
     xmake build rime_test
     cargo test --locked --manifest-path src-rs/config-cache/Cargo.toml
     xmake test
 
-The experiment currently supports Windows x64 MSVC shared-library release
-builds; other toolchains are deliberately rejected when enabled. The default
---messagepack_cache=n does not build or require Rust.
+Install the Rust toolchain and the standard library target matching the C++
+toolchain. The CI matrix covers MSVC, clang-cl, MinGW UCRT, Linux, macOS and
+FreeBSD; Android builds require the matching Rust Android target and NDK.
+Windows MSVC debug builds using MTd must explicitly opt out until the debug
+CRT combination is supported. Explicit --messagepack_cache=n retains the YAML
+cache implementation and does not build or require Rust.
 
 ## Format and ownership
 

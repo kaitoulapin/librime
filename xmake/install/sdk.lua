@@ -163,7 +163,7 @@ Libs.private: %s
                 end
             end
             for _, name in ipairs(links) do
-                if type(name) == "string" and not name:match("[/\\]") then
+                if type(name) == "string" and name ~= "rime_config_cache" and not name:match("[/\\]") then
                     add_library(name)
                 end
             end
@@ -175,10 +175,11 @@ Libs.private: %s
                 -- Only a static librime is installed here: these libraries
                 -- are required even for regular pkg-config --libs consumers.
                 local flags = {"-lrime"}
+                if static_sdk.system_dir then
+                    table.insert(flags, 1, '-L"' .. static_sdk.system_dir .. '"')
+                end
                 if #static_sdk.archives > 0 then
                     table.insert(flags, 1, '-L"${libdir}/rime-deps"')
-                elseif static_sdk.system_dir then
-                    table.insert(flags, 1, '-L"' .. static_sdk.system_dir .. '"')
                 end
                 for _, file in ipairs(static_sdk.archives) do
                     local name = file:match("^lib(.+)%.a$")
