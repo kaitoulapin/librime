@@ -300,7 +300,7 @@ mod tests {
     #[test]
     fn invalid_write_leaves_existing_cache_intact() {
         let directory = tempfile::tempdir().unwrap();
-        let target = directory.path().join("config.rimec");
+        let target = directory.path().join("config.config.bin");
         let name = target.to_str().unwrap();
         write_cache(name, &[scalar(b"first")]).unwrap();
         let original = std::fs::read(&target).unwrap();

@@ -80,7 +80,7 @@ bool ConfigData::LoadFromFile(const path& file_path, ConfigCompiler* compiler) {
     return false;
   }
 #ifdef RIME_MESSAGEPACK_CACHE
-  if (!compiler && file_path.extension() == ".rimec")
+  if (!compiler && file_path.extension() == ".bin")
     return read_compiled_cache(file_path, root);
 #endif
   LOG(INFO) << "loading config file '" << file_path << "'.";
@@ -99,7 +99,7 @@ bool ConfigData::SaveToFile(const path& file_path) {
     return false;
   LOG(INFO) << "saving config file '" << file_path << "'.";
 #ifdef RIME_MESSAGEPACK_CACHE
-  if (file_path.extension() == ".rimec") {
+  if (file_path.extension() == ".bin") {
     if (!write_compiled_cache(file_path, root))
       return false;
     file_path_ = file_path;

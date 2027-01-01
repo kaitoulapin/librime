@@ -48,14 +48,16 @@ bool DetectModifications::Run(Deployer* deployer) {
   // Only workspace-owned configurations are checked here. Other client
   // configurations are rebuilt by their own deploy_config_file entry point.
   Config config;
-  if (!config.LoadFromFile(deployer->staging_dir / "default.rimec"))
+  if (!config.LoadFromFile(deployer->staging_dir /
+                           compiled_cache_filename("default.yaml")))
     return true;
   const auto schemas = config.GetList("schema_list");
   if (!schemas)
     return true;
   set<string> verified;
   const auto verify_schema = [&](const string& id, Config& compiled) {
-    if (!compiled.LoadFromFile(deployer->staging_dir / (id + ".schema.rimec")))
+    if (!compiled.LoadFromFile(deployer->staging_dir /
+                               compiled_cache_filename(id + ".schema.yaml")))
       return false;
     verified.insert(id);
     return true;

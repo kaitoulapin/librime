@@ -17,10 +17,13 @@ builds; other toolchains are deliberately rejected when enabled. The default
 - Source and editable configuration remain YAML, including patch/include
   directives. The ordinary compilation pipeline still uses yaml-cpp.
 - In the default staging location, compiled configurations are stored as
-  rabbit-build/<resource>.rimec, not build/<resource>.yaml. An explicitly
-  supplied staging directory is honored. The old cache is not migrated or
-  deleted; a separate readiness marker belongs to the binary cache, not
-  user.yaml.
+  `rabbit-build/<id>.schema.bin` for schemas and `rabbit-build/<id>.config.bin`
+  for other compiled configurations, not `build/<resource>.yaml`. The explicit
+  type suffix avoids collisions with dictionary `.table.bin`, `.prism.bin`,
+  and `.reverse.bin` artifacts. An explicitly supplied staging directory is
+  honored. The old cache is not migrated or deleted; a separate readiness
+  marker belongs to the binary cache, not user.yaml. Previous experimental
+  `.rimec` caches are ignored and rebuilt from YAML sources, not deleted.
 - A versioned header stores magic bytes, little-endian payload length and
   CRC-32. The body is MessagePack with byte-string scalar values and map keys,
   arrays and maps. Scalars are never interpreted as numeric or boolean MP types.

@@ -18,8 +18,11 @@ inline constexpr const char* compiled_cache_directory() {
 
 inline string compiled_cache_filename(string name) {
 #ifdef RIME_MESSAGEPACK_CACHE
-  if (name.size() >= 5 && name.compare(name.size() - 5, 5, ".yaml") == 0)
-    name.replace(name.size() - 5, 5, ".rimec");
+  if (name.size() >= 5 && name.compare(name.size() - 5, 5, ".yaml") == 0) {
+    const bool schema = name.size() >= 12 &&
+                        name.compare(name.size() - 12, 12, ".schema.yaml") == 0;
+    name.replace(name.size() - 5, 5, schema ? ".bin" : ".config.bin");
+  }
 #endif
   return name;
 }

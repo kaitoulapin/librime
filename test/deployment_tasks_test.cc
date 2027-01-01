@@ -381,12 +381,22 @@ TEST_F(RimeConfigTimestampTest, InvalidatesSameSecondEditsAndReusesCache) {
 }  // namespace
 
 #ifdef RIME_MESSAGEPACK_CACHE
+TEST(CompiledCacheNamingTest, UsesDistinctBinaryTypeSuffixes) {
+  EXPECT_EQ(compiled_cache_filename("default.yaml"), "default.config.bin");
+  EXPECT_EQ(compiled_cache_filename("luna_pinyin.schema.yaml"),
+            "luna_pinyin.schema.bin");
+  EXPECT_EQ(compiled_cache_filename("luna_pinyin.table.yaml"),
+            "luna_pinyin.table.config.bin");
+  EXPECT_EQ(compiled_cache_filename("luna_pinyin.table.bin"),
+            "luna_pinyin.table.bin");
+}
+
 TEST_F(RimeConfigTimestampTest, FailedMessagePackWriteKeepsChanges) {
   Config config;
   config["retry"] = "value";
   ASSERT_TRUE(config.modified());
   const auto directory = root_ / "missing";
-  const auto file = directory / "retry.rimec";
+  const auto file = directory / "retry.config.bin";
   EXPECT_FALSE(config.SaveToFile(path(file)));
   EXPECT_TRUE(config.modified());
   ASSERT_TRUE(fs::create_directory(directory));
@@ -421,6 +431,7 @@ style:
 )");
   ASSERT_TRUE(Deploy());
   ASSERT_TRUE(fs::exists(binary));
+  EXPECT_EQ(binary.filename(), "frontend.config.bin");
   EXPECT_FALSE(fs::exists(root_ / "user" / "build"));
   Config compiled;
   ASSERT_TRUE(compiled.LoadFromFile(path(binary)));
@@ -474,7 +485,7 @@ TEST_F(RimeConfigTimestampTest, MessagePackAutoMaintenanceIsIndependent) {
   ASSERT_TRUE(api_->start_maintenance(False));
   api_->join_maintenance_thread();
   const auto marker = new_build / ".rabbit-cache-ready";
-  const auto config_path = new_build / "default.rimec";
+  const auto config_path = new_build / "default.config.bin";
   ASSERT_TRUE(fs::exists(marker));
   ASSERT_TRUE(fs::exists(config_path));
   // The filesystem root mtime can advance for unrelated user files. Set both
@@ -484,6 +495,16 @@ TEST_F(RimeConfigTimestampTest, MessagePackAutoMaintenanceIsIndependent) {
   fs::last_write_time(shared, older);
   EXPECT_FALSE(api_->start_maintenance(False));
   api_->join_maintenance_thread();
+
+  // Old experimental extensions must not prevent automatic deployment.
+  const auto former_cache = new_build / "default.rimec";
+  ASSERT_TRUE(fs::copy_file(config_path, former_cache));
+  const auto former_time = fs::last_write_time(former_cache);
+  ASSERT_TRUE(fs::remove(config_path));
+  ASSERT_TRUE(api_->start_maintenance(False));
+  api_->join_maintenance_thread();
+  ASSERT_TRUE(fs::exists(config_path));
+  EXPECT_EQ(fs::last_write_time(former_cache), former_time);
 
   Write(config_path, "bad cache");
   ASSERT_TRUE(api_->start_maintenance(False));
