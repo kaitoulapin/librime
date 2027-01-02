@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 arch="${2:-$(uname -m)}"
+cache="${3:-y}"
 
 archive=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 compiler_source=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/smoke-macos-package.c
@@ -59,12 +60,12 @@ for name in ("t2s.json", "s2hkp.json", "hk2sp.json"):
         (root / "package-smoke.json").write_text(json.dumps(config), encoding="utf-8")
 PY
 
-mkdir -p user/build
-cat > user/build/default.yaml <<'YAML'
+mkdir -p user
+cat > user/default.yaml <<'YAML'
 schema_list:
   - schema: package_smoke
 YAML
-cat > user/build/package_smoke.schema.yaml <<'YAML'
+cat > user/package_smoke.schema.yaml <<'YAML'
 schema:
   schema_id: package_smoke
   name: Package smoke test
@@ -88,6 +89,24 @@ LUA
 unset DYLD_LIBRARY_PATH DYLD_FALLBACK_LIBRARY_PATH DYLD_INSERT_LIBRARIES
 /usr/bin/arch "-$arch" "$sdk/bin/rime_deployer" > deployer-usage.txt
 grep -q '^Usage:' deployer-usage.txt
+# Exercise the packaged deployer instead of assuming a YAML cache layout.
+/usr/bin/arch "-$arch" "$sdk/bin/rime_deployer" --build \
+  "$scratch/user" "$sdk/share" "$scratch/user/build"
+case "$cache" in
+  y)
+    test -s user/build/default.config.bin
+    test -s user/build/package_smoke.schema.bin
+    test ! -e user/build/default.yaml
+    test ! -e user/build/package_smoke.schema.yaml
+    ;;
+  n)
+    test -s user/build/default.yaml
+    test -s user/build/package_smoke.schema.yaml
+    test ! -e user/build/default.config.bin
+    test ! -e user/build/package_smoke.schema.bin
+    ;;
+  *) echo "Unknown MessagePack cache mode: $cache" >&2; exit 2 ;;
+esac
 xcrun clang -arch "$arch" -Wall -Wextra -Werror "$compiler_source" \
   -I"$sdk/include" -L"$sdk/lib" -lrime -Wl,-rpath,@loader_path/dist/lib \
   -o package-smoke
