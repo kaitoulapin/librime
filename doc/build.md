@@ -306,6 +306,12 @@ still needs to find the DLL at run time.
 
 ## Continuous integration and releases
 
+Rabbit releases use signed tags in the form `<upstream-version>.YYYYMMDD`
+(e.g. `1.19.2.20270102`, using the release date in Asia/Shanghai).
+These tags publish normal GitHub releases, not prereleases. The engine's
+`VERSION` and ABI version remain the corresponding upstream version. Existing
+`-xbuild.N` release tags and their artifacts are retained for compatibility.
+
 - [Commit CI](../.github/workflows/commit-ci.yml) runs one platform matrix
   for ordinary pushes, pull requests and manual runs: Linux x64/arm64 with
   GCC and Clang, macOS Universal, Windows x64/x86/arm64 with MSVC,
@@ -314,7 +320,7 @@ still needs to find the DLL at run time.
   ReleaseWithDebInfo with TSan, and static/split
   SDK checks also run in this workflow. The MinGW lane verifies the system
   dependency build; it does not gate standalone OpenCC data packaging.
-- The Xmake plugin list supports Lua, Octagram, Predict and Charcode out of
+- The Xmake plugin list supports Lua, Octagram, Predict, JS and Charcode out of
   the box. The legacy top-level `RIME_PLUGINS` setting is not read by Xmake;
   [register additional plugins explicitly](#registering-an-additional-plugin).
   On Windows, use merged plugins; the runtime loader hasn't implemented DLL
