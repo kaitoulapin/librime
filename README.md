@@ -2,8 +2,11 @@
 
 RIME: Rime Input Method Engine
 ===
-![Build status](https://github.com/rime/librime/actions/workflows/commit-ci.yml/badge.svg)
-[![GitHub release](https://img.shields.io/github/release/rime/librime.svg)](https://github.com/rime/librime/releases)
+
+> This repository is an independently maintained fork of [rime/librime](https://github.com/rime/librime). For the official implementation, please refer to the upstream repository.
+
+![Build status](https://github.com/rime-rs/librime/actions/workflows/commit-ci.yml/badge.svg)
+[![GitHub release](https://img.shields.io/github/release/rime-rs/librime.svg)](https://github.com/rime-rs/librime/releases)
 [![License](https://img.shields.io/badge/License-BSD%203--Clause-blue.svg)](https://opensource.org/licenses/BSD-3-Clause)
 
 Rime with your keystrokes.
