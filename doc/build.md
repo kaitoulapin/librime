@@ -4,10 +4,9 @@
 and tests. It does not invoke CMake for any first-party target. Third-party
 libraries may use their own upstream build systems inside Xmake packages.
 
-Fork-specific source fixes are kept in `xmake/patches/`. Xmake applies the
-temporary user dictionary cleanup patch to a content-addressed copy of
-`user_dict_manager.cc` and compiles that copy, leaving upstream sources
-unchanged. If upstream changes invalidate the patch, configuration fails.
+Upstream defects fixed by this fork or deferred for later investigation are
+tracked in [upstream-defects.md](upstream-defects.md). The user dictionary
+restore cleanup fix is applied directly to the engine source.
 
 ## Quick start
 
