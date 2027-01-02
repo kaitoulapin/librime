@@ -40,7 +40,14 @@ jobs:
         uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: '3.1.3'
+          actions-cache-folder: '.cache/xmake'
+          actions-cache-key: librime-xmake-v1
           package-cache: false
+      - name: Cache the lint formatter
+        uses: actions/cache@v5
+        with:
+          path: ~/.xmake/packages/r/rime-clang-format
+          key: librime-lint-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('xmake/lint/packages/clang-format.lua', 'xmake/lint/packages/wheel.lua') }}
 
       - name: Format Check
         run: xmake lint -y

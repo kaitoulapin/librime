@@ -42,6 +42,8 @@ jobs:
         uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: ${{ env.XMAKE_VERSION }}
+          actions-cache-folder: '.cache/xmake'
+          actions-cache-key: librime-xmake-v1
           # The setup action caches the default package directory, not the two slices.
           package-cache: false
       - name: Identify the macOS SDK and Xcode
@@ -50,19 +52,29 @@ jobs:
         run: |
           xcode_build="$(xcodebuild -version | awk '/^Build version / { print $3 }')"
           test -n "$xcode_build"
+          echo "plugins=${RIME_PLUGINS//,/+}" >> "$GITHUB_OUTPUT"
           echo "toolchain=$(sw_vers -productVersion)-$xcode_build-$(xcrun --sdk macosx --show-sdk-version)" >> "$GITHUB_OUTPUT"
       - name: Cache the ARM64 Xmake packages
         uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/xmake-packages-arm64
           key: >-
-            macos-xmake-packages-v1-arm64-${{ env.ARM64_DEPLOYMENT_TARGET }}-${{ env.XMAKE_VERSION }}-${{ steps.cache-layout.outputs.toolchain }}-${{ hashFiles('xmake.lua', 'xmake/options.lua', 'xmake/packages.lua', 'xmake/packages/**', 'xmake/plugins/build.lua') }}
+            macos-xmake-packages-v2-arm64-${{ env.ARM64_DEPLOYMENT_TARGET }}-${{ env.XMAKE_VERSION }}-${{ steps.cache-layout.outputs.toolchain }}-${{ steps.cache-layout.outputs.plugins }}-${{ hashFiles('xmake.lua', 'xmake/options.lua', 'xmake/packages.lua', 'xmake/packages/**', 'xmake/plugins/**') }}
       - name: Cache the Intel Xmake packages
         uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/xmake-packages-x86_64
           key: >-
-            macos-xmake-packages-v1-x86_64-${{ env.X86_64_DEPLOYMENT_TARGET }}-${{ env.XMAKE_VERSION }}-${{ steps.cache-layout.outputs.toolchain }}-${{ hashFiles('xmake.lua', 'xmake/options.lua', 'xmake/packages.lua', 'xmake/packages/**', 'xmake/plugins/build.lua') }}
+            macos-xmake-packages-v2-x86_64-${{ env.X86_64_DEPLOYMENT_TARGET }}-${{ env.XMAKE_VERSION }}-${{ steps.cache-layout.outputs.toolchain }}-${{ steps.cache-layout.outputs.plugins }}-${{ hashFiles('xmake.lua', 'xmake/options.lua', 'xmake/packages.lua', 'xmake/packages/**', 'xmake/plugins/**') }}
+      - name: Cache Cargo downloads
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: librime-cargo-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src-rs/config-cache/Cargo.lock') }}
+          restore-keys: librime-cargo-v1-${{ runner.os }}-${{ runner.arch }}-
       - name: Configure build metadata
         run: echo "git_ref_name=$(git describe --always)" >> "$GITHUB_ENV"
       - name: Build and test the ARM64 slice
