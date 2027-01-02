@@ -46,8 +46,15 @@ jobs:
           rustup default 1.101.0
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           rustup target add $target
-      - name: Install LLVM 22.1.8
+      - name: Cache LLVM 22.1.8
         if: matrix.compiler == 'clang'
+        id: llvm-cache
+        uses: actions/cache@v5
+        with:
+          path: C:\LLVM22
+          key: librime-llvm-v1-22.1.8-${{ matrix.arch }}
+      - name: Install LLVM 22.1.8
+        if: matrix.compiler == 'clang' && steps.llvm-cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           if ('${{ matrix.arch }}' -eq 'arm64') {
@@ -64,16 +71,44 @@ jobs:
           if ($hash -ne $expected) { throw "Unexpected LLVM installer hash: $hash" }
           $process = Start-Process -FilePath $installer -ArgumentList '/S', '/D=C:\LLVM22' -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "LLVM installer exited with $($process.ExitCode)" }
-          & 'C:\LLVM22\bin\clang-cl.exe' --version
+      - name: Verify LLVM 22.1.8
+        if: matrix.compiler == 'clang'
+        shell: pwsh
+        run: |
+          $version = & 'C:\LLVM22\bin\clang-cl.exe' --version
+          if ($LASTEXITCODE -ne 0 -or ($version -join "`n") -notmatch 'clang version 22\.1\.8\b') {
+            throw 'LLVM 22.1.8 is unavailable'
+          }
+          $version
       - name: Configure build metadata
         shell: pwsh
         run: echo "git_ref_name=$(git describe --always)" >> $env:GITHUB_ENV
+      - name: Identify the build toolchain
+        id: cache-layout
+        shell: pwsh
+        run: |
+          # The runner image version covers both the selected MSVC and Windows SDK.
+          $image = $env:ImageVersion
+          if (!$image) { throw 'Missing Windows runner image version' }
+          "toolchain=$image" >> $env:GITHUB_OUTPUT
+          "plugins=$($env:RIME_PLUGINS.Replace(',', '+'))" >> $env:GITHUB_OUTPUT
       - name: Set up Xmake
         uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: '3.1.3'
           package-cache: true
-          package-cache-key: ${{ matrix.name }}-xmake-managed
+          actions-cache-folder: '.cache/xmake'
+          actions-cache-key: librime-xmake-v1
+          package-cache-key: librime-v2-3.1.3-${{ matrix.name }}-${{ steps.cache-layout.outputs.plugins }}-${{ steps.cache-layout.outputs.toolchain }}-${{ hashFiles('xmake.lua', 'xmake/options.lua', 'xmake/packages.lua', 'xmake/packages/**', 'xmake/plugins/**') }}
+      - name: Cache Cargo downloads
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: librime-cargo-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src-rs/config-cache/Cargo.lock') }}
+          restore-keys: librime-cargo-v1-${{ runner.os }}-${{ runner.arch }}-
       - name: Build with managed dependencies
         if: matrix.compiler == 'msvc'
         shell: pwsh
