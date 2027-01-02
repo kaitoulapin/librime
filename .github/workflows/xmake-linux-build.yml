@@ -58,7 +58,8 @@ jobs:
           js_flags=()
           if [ "${{ inputs.exercise_js }}" = "true" ]; then
             case "${{ matrix.name }}" in
-              linux-x64-gcc|linux-arm64-gcc|linux-x64-gcc-static) js_flags=(--merged_plugins=y --plugins=js) ;;
+              linux-x64-gcc) js_flags=(--merged_plugins=y --plugins=js --external_plugins=on) ;;
+              linux-arm64-gcc|linux-x64-gcc-static) js_flags=(--merged_plugins=y --plugins=js) ;;
               linux-x64-clang|linux-arm64-clang) js_flags=(--modular_plugins=y --plugins=js) ;;
             esac
           fi
