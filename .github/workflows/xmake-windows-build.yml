@@ -105,6 +105,12 @@ jobs:
           xmake test -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+          if ('js' -in ($env:RIME_PLUGINS -split ',')) {
+            python test/js_plugin_smoke.py build/bin/rime_api_console.exe dist/bin
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if (Test-Path -LiteralPath 'dist/bin/rime-js-test.exe') { throw 'JS test leaked into SDK' }
+          }
+
           if (Test-Path -LiteralPath 'dist/lib/rime.dll') {
             throw 'The installed SDK has a duplicate runtime DLL'
           }

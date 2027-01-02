@@ -441,4 +441,5 @@ if shared and has_config("tests") then
     target_end()
 end
 
+includes("xmake/plugins/js-tests.lua")
 rime_define_sample()
