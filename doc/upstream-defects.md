@@ -15,14 +15,14 @@
 
 | 模块 | 缺陷及修复 | 修复提交 | 回归验证 |
 | --- | --- | --- | --- |
-| 用户词典恢复 | 临时 `.temp` 数据库可能清理不完整，之后被误列为用户词典或重新打开；检查实际清理结果，Windows 对暂时的共享冲突有限重试，并拒绝将临时库作为恢复目标。 | [`f9d4bf10`](https://github.com/kaitoulapin/librime/commit/f9d4bf109581c746fc5639474a49edd9518716b3) | `RimeXbuildRestoreTest.CleansTemporaryDatabase` |
-| Windows LevelDB | Windows 的文件替换语义与 LevelDB 预期不一致，已存在目标文件及共享读句柄可能导致文件替换失败；使用支持 POSIX 式替换的 Windows 环境适配并保留失败时的原文件。 | [`fa56b9da`](https://github.com/kaitoulapin/librime/commit/fa56b9da2f0d46e24f9dc9cf950a514cb3ff04fd) | `RimeLevelDbEnvTest.*` |
-| 配置部署 | 上游根据版本号将某些同名用户源 YAML 移至 `trash`，包括用户手写版本和旧版本文件；Rabbit 按用户源文件优先处理，不移动或修改原始配置。 | [`8ed24e3b`](https://github.com/kaitoulapin/librime/commit/8ed24e3b1fa1180632d0fe1bb421a3e3f86b3dd5) | `PreservesUserSourceConfigurations` |
-| 配置保存 | 写文件失败时可能错误报告成功或丢失待保存状态；检查实际写入结果，允许失败后重试。 | [`553c007a`](https://github.com/kaitoulapin/librime/commit/553c007a6a80f18c24def56e4175c34833760724) | `FailedFileWriteKeepsChanges`、`FailedSaveCanBeRetried` |
-| 自动编码 | 非标量编码公式可能被错误解释；跳过无效公式。 | [`35f11e2a`](https://github.com/kaitoulapin/librime/commit/35f11e2ae774fa12428ddbc79f69a2988688afad) | `RimeEncoderTest.SkipNonScalarFormulas` |
-| 方案开关 | 缺失或非法标签、选项可能造成开关索引与标签不一致；跳过非法项同时保留原有单选索引。 | [`4d0a6123`](https://github.com/kaitoulapin/librime/commit/4d0a6123993b9fd75852ea651e7cf1770c2c01bf) | `MissingLabelsAndAbbreviationFallback`、`SkipInvalidOptionsWithoutRenumbering` |
-| 候选高亮 API | 对不存在的候选执行显式高亮可能被钳制到最后一项，意外改变当前高亮；显式目标必须存在，保留正常翻页的边界钳制行为。 | [`7f5bc0db`](https://github.com/kaitoulapin/librime/commit/7f5bc0dbbd0e094c8cb6b1049e72e15d5b88dc65) | `MissingCandidatesDoNotMoveTheHighlight`、`PagingStillStopsAtTheLastCandidate` |
-| 部署器生命周期 | 同一进程重新初始化不同用户配置时，前一用户的安装 ID、同步目录或备份策略可能残留；显式 setup/deployer 初始化重置 profile 状态，空参数初始化保留当前 profile。 | [`02c84f3f`](https://github.com/kaitoulapin/librime/commit/02c84f3f0d7bd51fbb43db8d69944f3fb5e9aea0) | `SetupReplacesProfileAndNullInitReusesIt`、`DirectDeployerInitDoesNotReuseAnotherUser` |
+| 用户词典恢复 | 临时 `.temp` 数据库可能清理不完整，之后被误列为用户词典或重新打开；检查实际清理结果，Windows 对暂时的共享冲突有限重试，并拒绝将临时库作为恢复目标。 | [`f9d4bf10`](https://github.com/rime-rs/librime/commit/f9d4bf109581c746fc5639474a49edd9518716b3) | `RimeXbuildRestoreTest.CleansTemporaryDatabase` |
+| Windows LevelDB | Windows 的文件替换语义与 LevelDB 预期不一致，已存在目标文件及共享读句柄可能导致文件替换失败；使用支持 POSIX 式替换的 Windows 环境适配并保留失败时的原文件。 | [`fa56b9da`](https://github.com/rime-rs/librime/commit/fa56b9da2f0d46e24f9dc9cf950a514cb3ff04fd) | `RimeLevelDbEnvTest.*` |
+| 配置部署 | 上游根据版本号将某些同名用户源 YAML 移至 `trash`，包括用户手写版本和旧版本文件；Rabbit 按用户源文件优先处理，不移动或修改原始配置。 | [`8ed24e3b`](https://github.com/rime-rs/librime/commit/8ed24e3b1fa1180632d0fe1bb421a3e3f86b3dd5) | `PreservesUserSourceConfigurations` |
+| 配置保存 | 写文件失败时可能错误报告成功或丢失待保存状态；检查实际写入结果，允许失败后重试。 | [`553c007a`](https://github.com/rime-rs/librime/commit/553c007a6a80f18c24def56e4175c34833760724) | `FailedFileWriteKeepsChanges`、`FailedSaveCanBeRetried` |
+| 自动编码 | 非标量编码公式可能被错误解释；跳过无效公式。 | [`35f11e2a`](https://github.com/rime-rs/librime/commit/35f11e2ae774fa12428ddbc79f69a2988688afad) | `RimeEncoderTest.SkipNonScalarFormulas` |
+| 方案开关 | 缺失或非法标签、选项可能造成开关索引与标签不一致；跳过非法项同时保留原有单选索引。 | [`4d0a6123`](https://github.com/rime-rs/librime/commit/4d0a6123993b9fd75852ea651e7cf1770c2c01bf) | `MissingLabelsAndAbbreviationFallback`、`SkipInvalidOptionsWithoutRenumbering` |
+| 候选高亮 API | 对不存在的候选执行显式高亮可能被钳制到最后一项，意外改变当前高亮；显式目标必须存在，保留正常翻页的边界钳制行为。 | [`7f5bc0db`](https://github.com/rime-rs/librime/commit/7f5bc0dbbd0e094c8cb6b1049e72e15d5b88dc65) | `MissingCandidatesDoNotMoveTheHighlight`、`PagingStillStopsAtTheLastCandidate` |
+| 部署器生命周期 | 同一进程重新初始化不同用户配置时，前一用户的安装 ID、同步目录或备份策略可能残留；显式 setup/deployer 初始化重置 profile 状态，空参数初始化保留当前 profile。 | [`02c84f3f`](https://github.com/rime-rs/librime/commit/02c84f3f0d7bd51fbb43db8d69944f3fb5e9aea0) | `SetupReplacesProfileAndNullInitReusesIt`、`DirectDeployerInitDoesNotReuseAnotherUser` |
 
 已核验上游合入的修复（如配置编译缓存的文件时间戳精度 [#1328](https://github.com/rime/librime/pull/1328)）不再列为未回流缺陷。
 
