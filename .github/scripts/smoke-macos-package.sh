@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 arch="${2:-$(uname -m)}"
-cache="${3:-y}"
+cache="${3:-n}"
 
 archive=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 compiler_source=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/smoke-macos-package.c
