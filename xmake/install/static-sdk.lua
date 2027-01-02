@@ -17,6 +17,15 @@ function install(target, owned)
         end
     end
 
+    local cache = target:data("rime.cache.archive")
+    if cache then
+        assert(os.isfile(cache), "rime: missing compiled Rust cache archive: " .. cache)
+        local destination = path.join(target:libdir(), "rime-deps")
+        os.mkdir(destination)
+        owned:copy(cache, destination)
+        table.insert(result.archives, path.filename(cache))
+    end
+
     if is_config("deps", "managed") then
         local files = {}
         for _, pkg in ipairs(target:orderpkgs()) do
@@ -62,7 +71,11 @@ function install(target, owned)
                 add_unique(result.system, sys_seen, name)
             end
         end
-        add_unique(result.system, sys_seen, links)
+        for _, name in ipairs(links) do
+            if not cache or name ~= "rime_config_cache" then
+                add_unique(result.system, sys_seen, name)
+            end
+        end
     end
     add_unique(result.system, sys_seen, target:get("syslinks"))
     add_unique(result.frameworks, framework_seen, target:get("frameworks"))

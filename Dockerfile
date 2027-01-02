@@ -1,4 +1,4 @@
-FROM debian:13-slim
+FROM rust:1.101.0-slim-trixie
 
 RUN DEBIAN_FRONTEND=noninteractive apt-get update \
   && apt-get install -y --no-install-recommends \
