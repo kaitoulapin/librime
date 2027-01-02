@@ -25,6 +25,17 @@ local function add_plugin_sources(name, merged)
     add_values("rime.plugin_names", name)
     if name == "lua" then
         add_defines("LUA_COMPAT_5_3")
+    elseif name == "js" then
+        if is_config("deps", "managed") then
+            add_packages("quickjs-ng", {public = merged and is_config("library", "static")})
+        else
+            add_links("qjs", {public = merged and is_config("library", "static")})
+            if is_plat("linux") then
+                add_syslinks("m", "dl", "pthread")
+            elseif is_plat("bsd") then
+                add_syslinks("m", "pthread")
+            end
+        end
     elseif name == "charcode" then
         if is_plat("windows", "mingw") then
             add_defines("NOMINMAX")
@@ -34,6 +45,11 @@ local function add_plugin_sources(name, merged)
         end
     end
 end
+if seen_plugins.js and (merged_plugins or modular_plugins) and is_config("deps", "managed") then
+    includes("../packages/quickjs-ng.lua")
+    add_requires("quickjs-ng 0.19.0", {system = false, configs = {shared = false}})
+end
+
 if is_config("deps", "managed") then
     local boost_configs = {shared = false, cmake = true,
                            regex = true, uuid = true, filesystem = true}
@@ -77,6 +93,13 @@ rule("rime.plugin_sources")
         for _, name in ipairs(names) do
             local spec = sources.specification(projectdir, name)
             local root = sources.prepare(projectdir, name, spec)
+            if name == "js" and is_config("deps", "system") then
+                local prefix = get_config("dep_prefix")
+                if prefix and prefix ~= "" then
+                    target:add("includedirs", path.join(prefix, "include"))
+                    target:add("linkdirs", path.join(prefix, "lib"))
+                end
+            end
             for _, dir in ipairs(spec.includes) do
                 target:add("includedirs", path.join(root, dir))
             end
@@ -87,6 +110,25 @@ rule("rime.plugin_sources")
                 target:add("files", path.join(root, "thirdparty", "lua5.4", "*.c"), lua_opts)
             end
         end
+    end)
+    after_install(function (target)
+        if target:kind() == "binary" or not table.contains(
+            table.wrap(target:values("rime.plugin_names")), "js") then
+            return
+        end
+        local projectdir = os.projectdir()
+        local modules = path.join(projectdir, "xmake")
+        local sources = import("plugins.checkout", {rootdir = modules})
+        local root = sources.prepare(projectdir, "js", sources.specification(projectdir, "js"))
+        local paths = import("install.paths", {rootdir = modules})
+        local files = import("install.owned-files", {rootdir = modules})
+        local owned = files.open(target)
+        local dest = target:installdir(path.join(paths.layout().datadir, "rime-js"))
+        os.mkdir(dest)
+        for _, file in ipairs({"LICENSE", "THIRD_PARTY.md", "contrib/rime.d.ts", "contrib/jsconfig.json"}) do
+            owned:copy(path.join(root, file), dest)
+        end
+        owned:save()
     end)
 rule_end()
 

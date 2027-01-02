@@ -1,6 +1,7 @@
 build/
 build-tidy/
 build-static/
+build-js-*/
 debug/
 dist/
 data/*

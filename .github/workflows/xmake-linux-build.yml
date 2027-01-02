@@ -7,6 +7,9 @@ on:
         default: ${{ github.repository }}
         required: false
         type: string
+      exercise_js:
+        default: true
+        type: boolean
 
 jobs:
   build:
@@ -52,9 +55,20 @@ jobs:
           cargo test --locked --manifest-path src-rs/config-cache/Cargo.toml
       - name: Build and install
         run: |
-          xmake f -m ${{ matrix.mode }} -y ${{ matrix.flags }}
+          js_flags=()
+          if [ "${{ inputs.exercise_js }}" = "true" ]; then
+            case "${{ matrix.name }}" in
+              linux-x64-gcc) js_flags=(--merged_plugins=y --plugins=js --external_plugins=on) ;;
+              linux-arm64-gcc|linux-x64-gcc-static) js_flags=(--merged_plugins=y --plugins=js) ;;
+              linux-x64-clang|linux-arm64-clang) js_flags=(--modular_plugins=y --plugins=js) ;;
+            esac
+          fi
+          xmake f -m ${{ matrix.mode }} -y ${{ matrix.flags }} "${js_flags[@]}"
           xmake build -j 4
           xmake install -o dist -y
+      - name: Exercise the selected JS module via the C API console
+        if: inputs.exercise_js && (matrix.name == 'linux-x64-gcc' || matrix.name == 'linux-x64-clang' || matrix.name == 'linux-arm64-gcc' || matrix.name == 'linux-arm64-clang')
+        run: python3 test/js_plugin_smoke.py build/bin/rime_api_console dist/lib
       - name: Run tests
         if: ${{ !matrix.static && !matrix.sanitizers && !matrix.tsan }}
         run: xmake test -v

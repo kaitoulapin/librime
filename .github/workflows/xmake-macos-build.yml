@@ -8,7 +8,7 @@ on:
         required: false
         type: string
       rime_plugins:
-        default: lua,octagram,predict
+        default: lua,octagram,predict,js
         required: false
         type: string
 
@@ -76,6 +76,9 @@ jobs:
           xmake build -j 4
           xmake test -v
           xmake install -o arm64/dist -y
+          if [[ ",$RIME_PLUGINS," == *,js,* ]]; then
+            python3 test/js_plugin_smoke.py build-arm64/bin/rime_api_console arm64/dist/lib
+          fi
       - name: Cross-build the Intel slice with Xcode
         env:
           MACOSX_DEPLOYMENT_TARGET: ${{ env.X86_64_DEPLOYMENT_TARGET }}

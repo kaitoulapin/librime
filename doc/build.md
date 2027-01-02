@@ -4,10 +4,9 @@
 and tests. It does not invoke CMake for any first-party target. Third-party
 libraries may use their own upstream build systems inside Xmake packages.
 
-Fork-specific source fixes are kept in `xmake/patches/`. Xmake applies the
-temporary user dictionary cleanup patch to a content-addressed copy of
-`user_dict_manager.cc` and compiles that copy, leaving upstream sources
-unchanged. If upstream changes invalidate the patch, configuration fails.
+Upstream defects fixed by this fork or deferred for later investigation are
+tracked in [upstream-defects.md](upstream-defects.md). The user dictionary
+restore cleanup fix is applied directly to the engine source.
 
 ## Quick start
 
@@ -97,7 +96,7 @@ mode pass their directory explicitly when running tests, for example
 | `--separate_libs=y\|n` | `n` | Build separate Unix shared libraries for dictionary, gears, levers and optional plugins. |
 | `--sample=y\|n` | `n` | Build the example library, console and optional sample test. |
 | `--private_headers=y\|n` | `n` | Install private plugin headers as well. |
-| `--plugins=LIST` | `lua,octagram,predict` | Select plugins for either build mode, or use `none`. |
+| `--plugins=LIST` | `lua,octagram,predict,js` | Select plugins for either build mode, or use `none`. |
 | `--merged_plugins=y\|n` | `n` | Compile selected plugin sources under `plugins/` into `rime`; used for the Windows MSVC bundles. |
 | `--modular_plugins=y\|n` | `n` | Build selected plugins as separate libraries under `lib/rime-plugins`; used for macOS releases. |
 | `--external_plugins=auto\|on\|off` | `auto` | Load plugins next to Unix shared libraries. Auto enables the loader for non-merged builds, even when no plugins are bundled. |
@@ -164,14 +163,14 @@ The sample is a shared-library-only option.
 ### Selecting plugins
 
 `--plugins` selects the plugins for either build mode. The default list is
-`lua,octagram,predict`; without a build mode enabled, the default build is
+`lua,octagram,predict,js`; without a build mode enabled, the default build is
 still core-only. `--plugins=none` explicitly selects no plugins.
 
 On a clean checkout, Xmake fetches only the enabled plugins during
-configuration. For example, to build all four into librime:
+configuration. For example, to build the default plugins and charcode into librime:
 
 ```sh
-xmake f --plugins=lua,octagram,predict,charcode --merged_plugins=y
+xmake f --plugins=lua,octagram,predict,js,charcode --merged_plugins=y
 xmake build rime
 ```
 
@@ -197,7 +196,31 @@ Use `--modular_plugins=y` instead of `--merged_plugins=y` for separate plugin
 libraries on Unix. To prefetch without configuring or building, run
 `xmake rime_plugin_sources --plugins=lua,predict`.
 
-### Registering an additional plugin
+### JavaScript plugin
+
+JS is included in the default plugin selection when merged or modular plugins
+are enabled. For example:
+
+    xmake f --merged_plugins=y -y
+
+To build the previous plugin set without JS, specify
+`--plugins=lua,octagram,predict` explicitly.
+
+On Unix a shared-library build may instead use the modular plugin option.
+The pinned plugin is WhiredPlanck/librime-js-plugin at b62c825 and the engine
+is QuickJS-NG 0.19.0, statically linked with the std/os modules. In system
+dependency mode supply the matching qjs library and public headers through
+the external dependency prefix. No Node runtime is needed.
+
+The plugin API is independent from Lua. Its scripts are trusted code, not
+sandboxed: initialization can evaluate rime.js in the user/shared directory;
+std/os expose host operations. Optional RIME_JS_TIMEOUT_MS and
+RIME_JS_MEMORY_MB are resource limits, not a security boundary. No example
+schemes or scripts are installed by this build integration.
+
+The JS test target exercises the pinned upstream runtime and component tests.
+
+## Registering an additional plugin
 
 This fork does not carry forward the legacy CMake build's automatic
 discovery of plugin sources under `plugins/`. A local checkout there

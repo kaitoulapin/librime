@@ -8,7 +8,7 @@ on:
         required: false
         type: string
       rime_plugins:
-        default: lua,octagram,predict
+        default: lua,octagram,predict,js
         required: false
         type: string
 
@@ -105,6 +105,12 @@ jobs:
           xmake test -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+          if ('js' -in ($env:RIME_PLUGINS -split ',')) {
+            python test/js_plugin_smoke.py build/bin/rime_api_console.exe dist/bin
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if (Test-Path -LiteralPath 'dist/bin/rime-js-test.exe') { throw 'JS test leaked into SDK' }
+          }
+
           if (Test-Path -LiteralPath 'dist/lib/rime.dll') {
             throw 'The installed SDK has a duplicate runtime DLL'
           }
@@ -143,6 +149,7 @@ jobs:
           $root = Join-Path $env:LOCALAPPDATA '.xmake\packages'
           $names = @('boost', 'leveldb', 'yaml-cpp', 'marisa', 'opencc', 'snappy',
                      'darts', 'gtest', 'utfcpp')
+          if ('js' -in ($env:RIME_PLUGINS -split ',')) { $names += 'quickjs-ng' }
           foreach ($name in $names) {
             $package = Join-Path $root "$($name.Substring(0, 1))\$name"
             if ($name -eq 'opencc') { $package = Join-Path $package '1.4.2' }
@@ -165,6 +172,12 @@ jobs:
                   Get-ChildItem $dir.FullName -File |
                     Where-Object { $_.Name -match '^snappy.*\.lib$' } |
                     Copy-Item -Destination (Join-Path $stage 'lib') -Force
+                }
+              }
+              'quickjs-ng' {
+                foreach ($dir in ($dirs | Where-Object { $_.Name -in @('include', 'lib', 'share') })) {
+                  $dest = Join-Path $stage $dir.Name
+                  Copy-Item -Path (Join-Path $dir.FullName '*') -Destination $dest -Recurse -Force
                 }
               }
               'utfcpp' {
@@ -296,6 +309,34 @@ jobs:
             -DBUILD_SHARED_LIBS=ON -DHAVE_SNAPPY=ON
           cmake --build "$(cygpath -m "$workdir/build")" --parallel 4
           cmake --install "$(cygpath -m "$workdir/build")"
+      - name: Build pinned QuickJS-NG for the MinGW system prefix
+        if: contains(inputs.rime_plugins, 'js')
+        run: |
+          set -euo pipefail
+          workdir="$(mktemp -d)"
+          trap 'rm -rf -- "$workdir"' EXIT
+          curl --fail --location --retry 3 \
+            https://github.com/quickjs-ng/quickjs/archive/refs/tags/v0.19.0.tar.gz \
+            --output "$workdir/quickjs.tar.gz"
+          printf '%s  %s\n' \
+            99e20b45dc75293abad3a795957de1a5302e16bdbc707c93550aaf20c9891baf \
+            "$workdir/quickjs.tar.gz" | sha256sum --check -
+          tar -xf "$workdir/quickjs.tar.gz" -C "$workdir"
+          source="$workdir/quickjs-0.19.0"
+          cmake -S "$(cygpath -m "$source")" \
+            -B "$(cygpath -m "$workdir/build")" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+            -DQJS_BUILD_LIBC=ON -DQJS_ENABLE_INSTALL=OFF
+          cmake --build "$(cygpath -m "$workdir/build")" --target qjs --parallel 4
+          # Only the pinned static library and headers are needed by librime.
+          for file in "$MINGW_PREFIX/include/quickjs.h" "$MINGW_PREFIX/include/quickjs-libc.h" "$MINGW_PREFIX/lib/libqjs.a"; do
+            if [ -e "$file" ]; then
+              echo "Refusing to overwrite $file" >&2
+              exit 1
+            fi
+          done
+          install -m 644 "$source/quickjs.h" "$source/quickjs-libc.h" "$MINGW_PREFIX/include/"
+          install -m 644 "$workdir/build/libqjs.a" "$MINGW_PREFIX/lib/"
       - name: Build and test with system dependencies
         run: |
           xmake f -p mingw -m release --deps=system --toolchain=mingw \
