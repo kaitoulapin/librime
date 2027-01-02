@@ -48,10 +48,9 @@ if is_config("library", "shared") and has_config("tests") and (merged or modular
                 target:add("defines", 'RIME_JS_OPENCC_DICT_DIR="' .. path.unix(dict_dir) .. '"')
             end
         end)
-        after_install(function (target)
-            os.tryrm(path.join(target:bindir(), target:filename()))
-            os.tryrm(path.join(target:bindir(), "rime-js-test.pdb"))
-        end)
+        -- Test targets are never SDK content. Skipping the default binary
+        -- installer also prevents copying the modular JS dependency to lib/.
+        on_install(function () end)
         add_tests("rime-js", {rundir = "$(builddir)/test"})
     target_end()
 end
