@@ -8,7 +8,7 @@ on:
         required: false
         type: string
       rime_plugins:
-        default: lua,octagram,predict
+        default: lua,octagram,predict,js
         required: false
         type: string
 

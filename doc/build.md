@@ -96,7 +96,7 @@ mode pass their directory explicitly when running tests, for example
 | `--separate_libs=y\|n` | `n` | Build separate Unix shared libraries for dictionary, gears, levers and optional plugins. |
 | `--sample=y\|n` | `n` | Build the example library, console and optional sample test. |
 | `--private_headers=y\|n` | `n` | Install private plugin headers as well. |
-| `--plugins=LIST` | `lua,octagram,predict` | Select plugins for either build mode, including optional JS, or use `none`. |
+| `--plugins=LIST` | `lua,octagram,predict,js` | Select plugins for either build mode, or use `none`. |
 | `--merged_plugins=y\|n` | `n` | Compile selected plugin sources under `plugins/` into `rime`; used for the Windows MSVC bundles. |
 | `--modular_plugins=y\|n` | `n` | Build selected plugins as separate libraries under `lib/rime-plugins`; used for macOS releases. |
 | `--external_plugins=auto\|on\|off` | `auto` | Load plugins next to Unix shared libraries. Auto enables the loader for non-merged builds, even when no plugins are bundled. |
@@ -163,14 +163,14 @@ The sample is a shared-library-only option.
 ### Selecting plugins
 
 `--plugins` selects the plugins for either build mode. The default list is
-`lua,octagram,predict`; without a build mode enabled, the default build is
+`lua,octagram,predict,js`; without a build mode enabled, the default build is
 still core-only. `--plugins=none` explicitly selects no plugins.
 
 On a clean checkout, Xmake fetches only the enabled plugins during
-configuration. For example, to build all four into librime:
+configuration. For example, to build the default plugins and charcode into librime:
 
 ```sh
-xmake f --plugins=lua,octagram,predict,charcode --merged_plugins=y
+xmake f --plugins=lua,octagram,predict,js,charcode --merged_plugins=y
 xmake build rime
 ```
 
@@ -196,11 +196,15 @@ Use `--modular_plugins=y` instead of `--merged_plugins=y` for separate plugin
 libraries on Unix. To prefetch without configuring or building, run
 `xmake rime_plugin_sources --plugins=lua,predict`.
 
-### Optional JavaScript plugin
+### JavaScript plugin
 
-Select JS explicitly; the default plugin list is unchanged.
+JS is included in the default plugin selection when merged or modular plugins
+are enabled. For example:
 
-    xmake f --merged_plugins=y --plugins=lua,octagram,predict,js -y
+    xmake f --merged_plugins=y -y
+
+To build the previous plugin set without JS, specify
+`--plugins=lua,octagram,predict` explicitly.
 
 On Unix a shared-library build may instead use the modular plugin option.
 The pinned plugin is WhiredPlanck/librime-js-plugin at b62c825 and the engine

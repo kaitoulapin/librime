@@ -121,6 +121,7 @@ Plugins
     deals with character encoding; depends on boost::locale and ICU libraries
   - [librime-legacy](https://github.com/rime/librime-legacy) (Deprecated) Legacy module with
     GPL-licensed code
+  - [librime-js](https://github.com/WhiredPlanck/librime-js-plugin) JavaScript scripting using QuickJS-NG
   - [librime-lua](https://github.com/hchunhui/librime-lua) Lua scripting
   - [librime-octagram](https://github.com/lotem/librime-octagram) Language model
   - [librime-predict](https://github.com/rime/librime-predict) Predict next word

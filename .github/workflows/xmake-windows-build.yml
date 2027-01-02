@@ -8,7 +8,7 @@ on:
         required: false
         type: string
       rime_plugins:
-        default: lua,octagram,predict
+        default: lua,octagram,predict,js
         required: false
         type: string
 
@@ -149,6 +149,7 @@ jobs:
           $root = Join-Path $env:LOCALAPPDATA '.xmake\packages'
           $names = @('boost', 'leveldb', 'yaml-cpp', 'marisa', 'opencc', 'snappy',
                      'darts', 'gtest', 'utfcpp')
+          if ('js' -in ($env:RIME_PLUGINS -split ',')) { $names += 'quickjs-ng' }
           foreach ($name in $names) {
             $package = Join-Path $root "$($name.Substring(0, 1))\$name"
             if ($name -eq 'opencc') { $package = Join-Path $package '1.4.2' }
@@ -171,6 +172,12 @@ jobs:
                   Get-ChildItem $dir.FullName -File |
                     Where-Object { $_.Name -match '^snappy.*\.lib$' } |
                     Copy-Item -Destination (Join-Path $stage 'lib') -Force
+                }
+              }
+              'quickjs-ng' {
+                foreach ($dir in ($dirs | Where-Object { $_.Name -in @('include', 'lib', 'share') })) {
+                  $dest = Join-Path $stage $dir.Name
+                  Copy-Item -Path (Join-Path $dir.FullName '*') -Destination $dest -Recurse -Force
                 }
               }
               'utfcpp' {

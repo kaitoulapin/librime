@@ -48,20 +48,14 @@ jobs:
   linux:
     needs: lint
     uses: ./.github/workflows/xmake-linux-build.yml
-    with:
-      exercise_js: ${{ needs.lint.outputs.publish_release != 'true' }}
 
   macos:
     needs: lint
     uses: ./.github/workflows/xmake-macos-build.yml
-    with:
-      rime_plugins: ${{ needs.lint.outputs.publish_release == 'true' && 'lua,octagram,predict' || 'lua,octagram,predict,js' }}
 
   windows:
     needs: lint
     uses: ./.github/workflows/xmake-windows-build.yml
-    with:
-      rime_plugins: ${{ needs.lint.outputs.publish_release == 'true' && 'lua,octagram,predict' || 'lua,octagram,predict,js' }}
 
   freebsd:
     needs: lint

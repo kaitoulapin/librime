@@ -1,5 +1,5 @@
 function rime_default_plugins()
-    return "lua,octagram,predict"
+    return "lua,octagram,predict,js"
 end
 
 function rime_parse_plugins(value)
